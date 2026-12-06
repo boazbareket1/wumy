@@ -228,34 +228,62 @@ function drawThreads() {
 }
 
 /* ───────── Studio ───────── */
-const SIL = `
-<svg viewBox="0 0 200 404" aria-label="מפת הגוף: לחץ על אזור כדי לפתוח תחום">
-  <defs><clipPath id="bodyclip">
-    <ellipse cx="100" cy="47" rx="34" ry="38"/><rect x="88" y="80" width="24" height="22"/>
-    <path d="M38,100 Q28,120 32,180 Q35,230 50,255 Q62,275 100,278 Q138,275 150,255 Q165,230 168,180 Q172,120 162,100 Q145,88 125,86 Q112,84 100,84 Q88,84 75,86 Q55,88 38,100Z"/>
-    <path d="M32,100 Q14,120 10,165 Q8,195 12,220 Q16,240 24,250 Q32,258 38,250 Q44,240 42,220 Q40,195 42,165 Q44,130 56,108Z"/>
-    <path d="M168,100 Q186,120 190,165 Q192,195 188,220 Q184,240 176,250 Q168,258 162,250 Q156,240 158,220 Q160,195 158,165 Q156,130 144,108Z"/>
-    <path d="M50,260 Q46,290 44,330 Q42,365 44,390 Q48,402 58,402 Q68,402 72,390 Q76,365 76,330 Q76,295 78,260Z"/>
-    <path d="M150,260 Q154,290 156,330 Q158,365 156,390 Q152,402 142,402 Q132,402 128,390 Q124,365 124,330 Q124,295 122,260Z"/>
-  </clipPath></defs>
-  <g clip-path="url(#bodyclip)"><rect width="200" height="404" fill="#f4e8d2"/>
-    <ellipse class="zone" data-d="mind"  cx="100" cy="47"  rx="34" ry="38" fill="#5b7fa6" opacity="__mind"/>
-    <ellipse class="zone" data-d="voice" cx="100" cy="90"  rx="16" ry="11" fill="#3f8f80" opacity="__voice"/>
-    <ellipse class="zone" data-d="heart" cx="100" cy="140" rx="40" ry="34" fill="#c0623f" opacity="__heart"/>
-    <ellipse class="zone" data-d="hands" cx="100" cy="196" rx="70" ry="22" fill="#6f8a55" opacity="__hands"/>
-    <ellipse class="zone" data-d="gut"   cx="100" cy="232" rx="40" ry="22" fill="#8a68a8" opacity="__gut"/>
-    <ellipse class="zone" data-d="path"  cx="100" cy="330" rx="60" ry="72" fill="#b88324" opacity="__path"/>
-  </g>
-  <g fill="none" stroke="#6b5443" stroke-width="1.3" opacity=".55">
-    <ellipse cx="100" cy="47" rx="34" ry="38"/>
-    <path d="M38,100 Q28,120 32,180 Q35,230 50,255 Q62,275 100,278 Q138,275 150,255 Q165,230 168,180 Q172,120 162,100 Q145,88 125,86 Q112,84 100,84 Q88,84 75,86 Q55,88 38,100Z"/>
-    <path d="M32,100 Q14,120 10,165 Q8,195 12,220 Q16,240 24,250 Q32,258 38,250 Q44,240 42,220 Q40,195 42,165 Q44,130 56,108Z"/>
-    <path d="M168,100 Q186,120 190,165 Q192,195 188,220 Q184,240 176,250 Q168,258 162,250 Q156,240 158,220 Q160,195 158,165 Q156,130 144,108Z"/>
-    <path d="M50,260 Q46,290 44,330 Q42,365 44,390 Q48,402 58,402 Q68,402 72,390 Q76,365 76,330 Q76,295 78,260Z"/>
-    <path d="M150,260 Q154,290 156,330 Q158,365 156,390 Q152,402 142,402 Q132,402 128,390 Q124,365 124,330 Q124,295 122,260Z"/>
-  </g>
-  __badges
-</svg>`;
+const SIL = `<svg viewBox="0 0 400 440" aria-label="האדם במעגל: לחץ על אזור כדי לפתוח תחום"><defs><filter id="vf-ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="1.5"/></filter><radialGradient id="vf-parch" cx="50%" cy="46%" r="62%"><stop offset="0" stop-color="#fbf2df"/><stop offset="1" stop-color="#eedab4"/></radialGradient>__GRADS</defs><rect width="400" height="440" rx="18" fill="url(#vf-parch)"/>
+<g fill="none" stroke="#6e5034" stroke-linecap="round" stroke-linejoin="round" filter="url(#vf-ink)">
+<!-- notes (scribbles like mirror-script) -->
+<g stroke-width=".8" opacity=".35">
+<path d="M70 26 c6-3 9 2 15 0 s8-3 13 0 7 2 12-1 9 1 14 0 M140 26 c5-2 8 2 13 0 s9-2 14 1 M182 26 c6-3 10 2 16 0 s7-2 12 0 9 1 14-1 M240 26 c5-2 9 2 14 0 s8-2 13 1 7 1 12-1 M298 26 c4-2 8 1 12 0"/>
+<path d="M90 40 c6-2 9 2 15 0 s8-3 13 0 M126 40 c5-2 10 2 15 0 s7-2 12 1 9 0 13-1 M196 40 c6-3 9 2 14 0 s8-2 13 0 M244 40 c5-2 9 2 14 0 s9-2 13 1 7 0 12-1"/>
+<path d="M80 404 c6-3 9 2 15 0 s8-3 13 0 7 2 12-1 M136 404 c5-2 9 2 14 0 s8-2 13 1 M176 404 c6-3 10 2 16 0 s7-2 12 0 9 1 14-1 M236 404 c5-2 9 2 14 0 s8-2 13 1 7 1 12-1 M296 404 c5-2 8 1 13 0"/>
+<path d="M110 418 c6-2 9 2 15 0 s8-3 13 0 M150 418 c5-2 10 2 15 0 s7-2 12 1 M208 418 c6-3 9 2 14 0 s8-2 13 0 9 1 12-1"/>
+</g>
+<!-- proportion frame -->
+<circle cx="200" cy="198" r="178" stroke-width="1.1" opacity=".75"/>
+<rect x="58" y="82" width="284" height="284" stroke-width="1.1" opacity=".75"/>
+<g stroke-width=".6" opacity=".4">
+<path d="M58 117H342M58 130H342M58 224H342M58 295H342M200 82V366"/>
+<path d="M93 82v5M129 82v5M164 82v5M236 82v5M271 82v5M307 82v5M93 366v-5M129 366v-5M164 366v-5M236 366v-5M271 366v-5M307 366v-5"/>
+</g>
+<!-- second pose -->
+<g stroke-width="1.05" opacity=".42">
+<path d="M166 129 C142 112 112 92 84 74 C78 70 73 71 73 75 C73 79 77 81 82 83 C110 102 140 124 167 145"/>
+<path d="M234 129 C258 112 288 92 316 74 C322 70 327 71 327 75 C327 79 323 81 318 83 C290 102 260 124 233 145"/>
+<path d="M173 216 C160 252 140 292 116 330 L96 352 C93 356 98 359 103 357 L124 344 C148 306 172 268 197 228"/>
+<path d="M227 216 C240 252 260 292 284 330 L304 352 C307 356 302 359 297 357 L276 344 C252 306 228 268 203 228"/>
+</g>
+<!-- main pose -->
+<g stroke-width="1.55">
+<path d="M186 99 C185 88 191 82 200 82 C210 82 216 89 214 100 C213 108 208 114 200 115 C192 114 187 108 186 99Z"/>
+<path d="M186 96 C183 86 186 78 193 77 C196 73 205 73 208 77 C215 78 218 87 214 96 M189 84 c2-3 5-3 7-1 M199 79 c3-2 6-1 8 2 M207 84 c3 0 5 2 5 5 M186 90 c-3 2-3 6-1 9 M214 90 c3 2 3 6 1 9"/>
+<path d="M194 114 L193 124 M206 114 L207 124"/>
+<path d="M193 124 C182 125 172 126 164 129 C158 131 155 135 154 141 M207 124 C218 125 228 126 236 129 C242 131 245 135 246 141"/>
+<path d="M164 128 C140 126 112 127 74 127 C66 127 61 129 61 131.5 C61 134 66 135.5 72 135 C110 135 138 137 162 144"/>
+<path d="M236 128 C260 126 288 127 326 127 C334 127 339 129 339 131.5 C339 134 334 135.5 328 135 C290 135 262 137 238 144"/>
+<path d="M160 145 C163 160 168 175 174 189 C177 198 175 207 172 216 M240 145 C237 160 232 175 226 189 C223 198 225 207 228 216"/>
+<path d="M172 216 C169 240 174 266 180 292 C179 314 182 338 187 357 L183 362 C182 365 185 366 190 366 L196 366 C199 366 199 363 198 359 L196 350 C195 330 195 310 194 292 C194 270 196 248 199 226"/>
+<path d="M228 216 C231 240 226 266 220 292 C221 314 218 338 213 357 L217 362 C218 365 215 366 210 366 L204 366 C201 366 201 363 202 359 L204 350 C205 330 205 310 206 292 C206 270 204 248 201 226"/>
+</g>
+<g stroke-width=".85" opacity=".72">
+<path d="M178 128 C186 132 194 132 199 130 M222 128 C214 132 206 132 201 130"/>
+<path d="M172 150 C180 160 191 161 198 155 M228 150 C220 160 209 161 202 155"/>
+<path d="M186 172 C191 174 196 174 199 173 M214 172 C209 174 204 174 201 173 M187 186 C192 188 196 188 199 187 M213 186 C208 188 204 188 201 187"/>
+<circle cx="200" cy="198" r="1.7"/>
+<path d="M200 160 V194"/>
+<path d="M182 288 C185 293 190 294 193 290 M218 288 C215 293 210 294 207 290"/>
+<path d="M118 128 c2 3 2 5 0 7 M282 128 c-2 3-2 5 0 7"/>
+<path d="M167 135 c4 6 4 12 1 18 M233 135 c-4 6-4 12-1 18"/>
+<path d="M196 102 c2 1 6 1 8 0"/>
+</g>
+</g>
+<g class="zones">__ZONES</g></svg>`;
+const ZONES = {
+  mind:  { g:[[200,99,24]],  lab:[226,97,'start'] },
+  voice: { g:[[200,121,12]], lab:[156,121,'end'], lead:[[190,121],[160,121]] },
+  heart: { g:[[213,156,19]], lab:[250,160,'start'] },
+  hands: { g:[[66,131,15],[334,131,15]], lab:[66,156,'middle'], lab2:[334,156,'middle'] },
+  gut:   { g:[[200,206,19]], lab:[152,208,'end'] },
+  path:  { g:[[200,332,30]], lab:[236,336,'start'] }
+};
 
 function studioHead(sub = 'map') {
   const nm = myName(), n = Store.all().length;
@@ -304,23 +332,27 @@ function renderMap(root) {
   const nodes = Store.all();
   const counts = Object.fromEntries(DOMAINS.map(d => [d.id, nodes.filter(n => n.domainId === d.id).length]));
   const max = Math.max(1, ...Object.values(counts));
-  let sil = SIL;
-  const pos = { mind: [138, 22], voice: [124, 84], heart: [146, 116], hands: [176, 186], gut: [146, 228], path: [140, 300] };
-  let badges = '';
+  let grads = '', zs = '';
   DOMAINS.forEach(d => {
-    sil = sil.replace('__' + d.id, (counts[d.id] ? .25 + .5 * counts[d.id] / max : .1).toFixed(2));
-    if (counts[d.id]) { const [x, y] = pos[d.id]; badges += `<g><circle cx="${x}" cy="${y}" r="10" fill="${d.color}"/><text x="${x}" y="${y + 1}" text-anchor="middle" dominant-baseline="middle" font-size="10" font-weight="600" fill="#fff" font-family="Noto Sans Hebrew">${counts[d.id]}</text></g>`; }
+    const c = counts[d.id], z = ZONES[d.id], op = c ? (.6 + .4 * c / max).toFixed(2) : '.32';
+    grads += `<radialGradient id="vf-g-${d.id}"><stop offset="0" stop-color="${d.color}" stop-opacity=".85"/><stop offset=".55" stop-color="${d.color}" stop-opacity=".35"/><stop offset="1" stop-color="${d.color}" stop-opacity="0"/></radialGradient>`;
+    const lbl = c ? c + ' · ' + d.name : d.name;
+    const txt = ([x, y, a]) => `<text x="${x}" y="${y}" text-anchor="${a}" dominant-baseline="middle" font-family="Frank Ruhl Libre, serif" font-size="15" font-weight="500" fill="${d.deep}" style="direction:ltr">${lbl}</text>`;
+    zs += `<g class="zone" data-d="${d.id}" role="button" tabindex="0" aria-label="${d.name}${c ? ', ' + c + ' צמתים' : ''}">` +
+      z.g.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r * 1.6}" fill="url(#vf-g-${d.id})" opacity="${op}"/><circle cx="${x}" cy="${y}" r="${r}" fill="transparent" stroke="${d.color}" stroke-width="${c ? 1.3 : .8}" stroke-dasharray="${c ? '' : '2 3'}" opacity=".8"/>`).join('') +
+      (z.lead ? `<path d="M${z.lead[0]} L${z.lead[1]}" stroke="${d.color}" stroke-width=".8"/>` : '') +
+      txt(z.lab) + (z.lab2 ? txt(z.lab2) : '') + `</g>`;
   });
-  sil = sil.replace('__badges', badges);
+  const sil = SIL.replace('__GRADS', grads).replace('__ZONES', zs);
   const recent = nodes.slice(0, 5);
   root.innerHTML = studioHead('map') + `<div class="studio-grid">
-    <div class="body-map">${sil}<div class="cap">לחץ על אזור בגוף כדי לפתוח את התחום</div></div>
+    <div class="body-map">${sil}<div class="cap">האדם במעגל: לחץ על אזור כדי לפתוח את התחום</div></div>
     <div><ul class="dom-list">${DOMAINS.map(d => `<li class="dom-row ${counts[d.id] ? 'has' : ''}" style="--dc:${d.color};--dcd:${d.deep}" onclick="location.hash='#/studio/domain/${d.id}'">
       <span class="dot"></span><span class="nm">${d.name}</span><span class="ds">${d.desc}</span><span class="ct">${counts[d.id] ? counts[d.id] + ' ' + (counts[d.id] === 1 ? 'צומת' : 'צמתים') : 'ריק'}</span></li>`).join('')}</ul>
     <div class="blk-title">צמתים אחרונים</div>
     ${recent.length ? recent.map(entryRow).join('') : `<div class="empty">${emptyArt()}<p>עוד אין צמתים במפה. בחר תחום ותכתוב את הרגע הראשון שעולה לך.</p><a class="btn btn-main" href="#/studio/add">לכתוב צומת ראשון</a></div>`}
     ${cloudNotice()}</div></div>`;
-  root.querySelectorAll('.zone').forEach(z => z.onclick = () => go('#/studio/domain/' + z.dataset.d));
+  root.querySelectorAll('.zone').forEach(z => { z.onclick = () => go('#/studio/domain/' + z.dataset.d); z.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); z.onclick(); } }; });
 }
 function cloudNotice() {
   if (S.user || !S.fbOk) return '';

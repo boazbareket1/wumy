@@ -191,12 +191,12 @@ svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .subtabs button{background:none;border:0;padding:10px 14px;cursor:pointer;color:var(--ink-soft);font-size:15.5px;
   border-bottom:2px solid transparent;margin-bottom:-1px}
 .subtabs button.on{color:var(--ink);border-bottom-color:var(--clay)}
-.studio-grid{display:grid;grid-template-columns:300px 1fr;gap:46px;align-items:start;padding-bottom:60px}
+.studio-grid{display:grid;grid-template-columns:350px 1fr;gap:46px;align-items:start;padding-bottom:60px}
 @media (max-width:860px){.studio-grid{grid-template-columns:1fr;gap:20px}}
 .body-map{position:sticky;top:calc(var(--head-h) + 20px);text-align:center}
-.body-map svg{width:min(250px,62vw);height:auto;overflow:visible}
-.body-map .zone{cursor:pointer;transition:opacity .2s}
-.body-map .zone:hover{opacity:.75}
+.body-map svg{width:min(340px,86vw);height:auto;overflow:visible;border-radius:18px;box-shadow:var(--shadow)}
+.body-map .zone{cursor:pointer;transition:transform .25s;transform-box:fill-box;transform-origin:center}
+.body-map .zone:hover,.body-map .zone:focus-visible{transform:scale(1.08);outline:none}
 .body-map .cap{font-size:14px;color:var(--ink-soft);margin-top:10px}
 @media (max-width:860px){.body-map{position:static}}
 .dom-list{list-style:none;border-top:1px solid var(--line)}
