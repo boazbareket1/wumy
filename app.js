@@ -2,7 +2,7 @@
 import {
   initializeApp, getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
   onAuthStateChanged, signOut, getFirestore, collection, doc, setDoc, deleteDoc, query, where, limit,
-  onSnapshot, serverTimestamp
+  onSnapshot, serverTimestamp, getDoc
 } from './fb.js';
 
 /* ───────── Config ───────── */
@@ -14,33 +14,34 @@ const firebaseConfig = {
   messagingSenderId: "955428556806",
   appId: "1:955428556806:web:f7b7d12a9a25cba2733387"
 };
+const SITE = 'https://boazbareket1.github.io/wumy/';
 
 const DOMAINS = [
-  {id:'mind', name:'מחשבה', color:'#5b7fa6', deep:'#3f5f84', desc:'אמונות, תפיסות, אידיאלים, ומה שעיצב את הדרך שבה אתה רואה את העולם'},
+  {id:'mind', name:'מחשבה', color:'#5b7fa6', deep:'#3f5f84', desc:'אמונות, תפיסות, רעיונות, ומה שעיצב את הדרך שבה אתה רואה את העולם'},
   {id:'heart',name:'לב',    color:'#c0623f', deep:'#9a4529', desc:'רגש, קשרים, אהבה וכל מה שמניע אותך מבפנים'},
-  {id:'voice',name:'קול',   color:'#3f8f80', deep:'#2c6e62', desc:'ביטוי עצמי, יצירה, שפה והכישרון הייחודי שלך'},
-  {id:'hands',name:'מעשה',  color:'#6f8a55', deep:'#4f6a3a', desc:'מה שבנית, יצרת ועשית בעולם'},
-  {id:'gut',  name:'עומק',  color:'#8a68a8', deep:'#6a4a88', desc:'אינסטינקט, פחד, כוח, ומה שנמצא מתחת לפני השטח'},
-  {id:'path', name:'מסע',   color:'#b88324', deep:'#8a6014', desc:'בחירות גורליות, פניות בדרך ומסלולי חיים'}
+  {id:'voice',name:'קול',   color:'#3f8f80', deep:'#2c6e62', desc:'ביטוי עצמי, יצירה, מוזיקה ושפה'},
+  {id:'hands',name:'מעשה',  color:'#6f8a55', deep:'#4f6a3a', desc:'מה שבנית, יצרת, תיקנת ועשית בעולם'},
+  {id:'gut',  name:'עומק',  color:'#8a68a8', deep:'#6a4a88', desc:'חלומות, אינסטינקט, פחד וכוח'},
+  {id:'path', name:'מסע',   color:'#b88324', deep:'#8a6014', desc:'מקומות, בתים, פניות בדרך ומסלולי חיים'}
 ];
-const ERAS = [
-  {id:'child',name:'ילדות', range:'עד גיל 12'},
-  {id:'youth',name:'נעורים',range:'גיל 12 עד 22'},
-  {id:'adult',name:'בגרות', range:'גיל 22 עד 40'},
-  {id:'now',  name:'כיום',  range:'ההווה'}
+const THREAD_COLORS = ['#c0623f','#d4a13c','#6f8a55','#5b7fa6','#8a68a8','#3f8f80','#b88324','#c9748f','#7a8f3a','#4f7fa0'];
+const SUGGEST = [
+  ['האודיו שלי','voice'],['אני והמוזיקה','voice'],['קולינריה','hands'],['רומנטיקה','heart'],['חלומות לאורך חיי','gut'],
+  ['בתים שגרתי בהם','path'],['חברויות','heart'],['מסעות וטיולים','path'],['ספרים שעיצבו אותי','mind'],
+  ['עבודה ופרנסה','hands'],['טכנולוגיה וגאדג׳טים','hands'],['גוף ותנועה','gut'],['בעלי חיים בחיי','heart'],['אמונה ורוח','mind']
 ];
 const PRIVACY = [
   {id:'private',  name:'אישי', icon:'i-lock',  color:'#9a4529', hint:'רק במכשיר הזה'},
   {id:'protected',name:'מוגן', icon:'i-circle',color:'#94681a', hint:'למשתתפים מחוברים'},
-  {id:'public',   name:'פתוח', icon:'i-open',  color:'#4f6a3a', hint:'בקיר הפתוח לכולם'}
+  {id:'public',   name:'פתוח', icon:'i-open',  color:'#4f6a3a', hint:'קיר פתוח ושיתוף ברשתות'}
 ];
-const SK = 'nm-nodes-v1', UK = 'nm-user-v1';
+const NK = 'nm-nodes-v1', AK = 'nm-axes-v1', UK = 'nm-user-v1';
+const THIS_YEAR = new Date().getFullYear();
 
 /* ───────── Helpers ───────── */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dom = id => DOMAINS.find(d => d.id === id);
-const era = id => ERAS.find(e => e.id === id);
 const priv = id => PRIVACY.find(p => p.id === id) || PRIVACY[0];
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const ic = (id, cls = 'ic') => `<svg class="${cls}"><use href="#${id}"/></svg>`;
@@ -48,39 +49,56 @@ const ls = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 let _tt;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(_tt); _tt = setTimeout(() => t.classList.remove('on'), 2600); }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(_tt); _tt = setTimeout(() => t.classList.remove('on'), 2800); }
 function confirmDlg(title, body, okText = 'אישור') {
   return new Promise(res => {
     const d = $('#dlg'); $('#dlg-t').textContent = title; $('#dlg-b').textContent = body; $('#dlg-ok').textContent = okText;
     const done = v => { d.close(); res(v); };
     $('#dlg-ok').onclick = () => done(true); $('#dlg-cancel').onclick = () => done(false);
-    d.oncancel = () => res(false);
-    d.showModal();
+    d.oncancel = () => res(false); d.showModal();
   });
 }
 
 /* ───────── State ───────── */
-const S = { user: null, cloud: [], cloudReady: false, fbOk: false, beadFilter: 'all' };
+const S = { user: null, cloud: [], cloudAxes: [], cloudReady: false, fbOk: false };
 const getProfile = () => ls.get(UK, {});
 const setProfile = p => ls.set(UK, { ...getProfile(), ...p });
 const myName = () => getProfile().name || S.user?.displayName || '';
 
+/* ───────── Migrate old domain-based nodes into axes ───────── */
+(function migrate() {
+  const nodes = ls.get(NK, []); let axes = ls.get(AK, null);
+  if (axes) return;
+  axes = [];
+  nodes.forEach(n => {
+    if (n.axisId) return;
+    const d = dom(n.domainId) || DOMAINS[0];
+    let a = axes.find(x => x.domainId === d.id);
+    if (!a) { a = { id: 'a_' + rid(), title: d.name, domainId: d.id, color: d.color, createdAt: Date.now() }; axes.push(a); }
+    n.axisId = a.id;
+  });
+  ls.set(AK, axes); ls.set(NK, nodes);
+})();
+
 /* ───────── Firebase ───────── */
-let auth, db, unsubMine = null;
+let auth, db, unsubs = [];
 try {
   const app = initializeApp(firebaseConfig);
   auth = getAuth(app); db = getFirestore(app); S.fbOk = true;
   getRedirectResult(auth).catch(() => {});
   onAuthStateChanged(auth, u => {
-    S.user = u; S.cloud = []; S.cloudReady = false;
-    if (unsubMine) { unsubMine(); unsubMine = null; }
+    S.user = u; S.cloud = []; S.cloudAxes = []; S.cloudReady = false;
+    unsubs.forEach(f => f()); unsubs = [];
     if (u) {
       if (!getProfile().name && u.displayName) setProfile({ name: u.displayName.split(' ')[0] });
       setDoc(doc(db, 'users', u.uid), { name: myName(), photo: u.photoURL || '', updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
-      unsubMine = onSnapshot(query(collection(db, 'nodes'), where('ownerId', '==', u.uid)),
-        snap => { S.cloud = snap.docs.map(d => ({ ...d.data(), id: d.id, src: 'cloud' })); S.cloudReady = true; rerender(); },
-        err => { console.warn(err); S.cloudReady = true; rerender(); });
+      let got = 0; const ready = () => { if (++got >= 2) S.cloudReady = true; rerender(); };
+      unsubs.push(onSnapshot(query(collection(db, 'nodes'), where('ownerId', '==', u.uid)),
+        snap => { S.cloud = snap.docs.map(d => ({ ...d.data(), id: d.id, src: 'cloud' })); ready(); }, e => { console.warn(e); ready(); }));
+      unsubs.push(onSnapshot(collection(db, 'users', u.uid, 'axes'),
+        snap => { S.cloudAxes = snap.docs.map(d => ({ ...d.data(), id: d.id, src: 'cloud' })); syncLocalAxesUp(); ready(); }, e => { console.warn(e); ready(); }));
     }
     renderAuth(); rerender();
   });
@@ -96,42 +114,61 @@ async function signIn() {
     } else if (e.code !== 'auth/popup-closed-by-user') toast('ההתחברות נכשלה. נסה שוב');
   }
 }
+window.__signIn = signIn;
 
-/* ───────── Store (local "private" + cloud "protected/public") ───────── */
-const Store = {
-  local() { return ls.get(SK, []).map(n => ({ ...n, src: 'local' })); },
+/* ───────── Store ───────── */
+const ts = n => n.clientAt || n.createdAt?.toMillis?.() || (typeof n.createdAt === 'number' ? n.createdAt : 0);
+const Axes = {
   all() {
-    const ts = n => n.clientAt || n.createdAt?.toMillis?.() || (typeof n.createdAt === 'number' ? n.createdAt : 0);
-    return [...this.local(), ...S.cloud].sort((a, b) => ts(b) - ts(a));
+    const map = new Map(ls.get(AK, []).map(a => [a.id, { ...a, src: 'local' }]));
+    S.cloudAxes.forEach(a => map.set(a.id, a));
+    return [...map.values()].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   },
+  byId(id) { return this.all().find(a => a.id === id); },
+  async save(a) {
+    const rec = { id: a.id || 'a_' + rid(), title: a.title, color: a.color, domainId: a.domainId || '', createdAt: a.createdAt || Date.now() };
+    const arr = ls.get(AK, []); const i = arr.findIndex(x => x.id === rec.id);
+    if (i >= 0) arr[i] = rec; else arr.push(rec); ls.set(AK, arr);
+    if (S.user) { const { id, ...data } = rec; await setDoc(doc(db, 'users', S.user.uid, 'axes', id), data).catch(e => console.warn(e)); }
+    return rec.id;
+  },
+  async remove(a) {
+    ls.set(AK, ls.get(AK, []).filter(x => x.id !== a.id));
+    if (S.user) await deleteDoc(doc(db, 'users', S.user.uid, 'axes', a.id)).catch(() => {});
+  }
+};
+function syncLocalAxesUp() {
+  if (!S.user) return;
+  const cloudIds = new Set(S.cloudAxes.map(a => a.id));
+  ls.get(AK, []).forEach(a => { if (!cloudIds.has(a.id)) { const { id, ...data } = a; setDoc(doc(db, 'users', S.user.uid, 'axes', id), data).catch(() => {}); } });
+}
+const Stations = {
+  local() { return ls.get(NK, []).map(n => ({ ...n, src: 'local' })); },
+  all() { return [...this.local(), ...S.cloud]; },
+  byAxis(axisId) { return this.all().filter(n => n.axisId === axisId).sort((a, b) => (a.year || 9999) - (b.year || 9999) || ts(a) - ts(b)); },
   byId(id) { return this.all().find(n => n.id === id); },
   async save(data, existing) {
     const target = data.privacy === 'private' ? 'local' : 'cloud';
     if (target === 'cloud' && !S.user) throw new Error('signin');
     const now = Date.now();
-    const base = { ...data, clientAt: existing?.clientAt || existing?.createdAt?.toMillis?.() || existing?.createdAt || now, updAt: now };
+    const clientAt = existing ? ts(existing) || now : now;
     if (existing && existing.src !== target) await this.remove(existing);
+    const ax = Axes.byId(data.axisId);
+    const rec = { axisId: data.axisId, axisTitle: ax?.title || '', axisColor: ax?.color || '', domainId: ax?.domainId || '',
+      title: data.title, year: data.year ?? null, myStory: data.myStory || '', insight: data.insight || '', tags: (data.tags || []).slice(0, 12), place: data.place || '',
+      world: (data.world || []).slice(0, 5).map(w => ({ t: String(w.t || ''), u: String(w.u || '') })), privacy: data.privacy, clientAt, updAt: now };
     if (target === 'local') {
-      const arr = ls.get(SK, []);
-      const id = existing?.src === 'local' ? existing.id : 'l_' + rid();
-      const i = arr.findIndex(n => n.id === id);
-      const rec = { ...base, id, createdAt: base.clientAt };
-      if (i >= 0) arr[i] = rec; else arr.unshift(rec);
-      ls.set(SK, arr); return id;
+      const arr = ls.get(NK, []); const id = existing?.src === 'local' ? existing.id : 'l_' + rid();
+      const i = arr.findIndex(n => n.id === id); const r = { ...rec, id, createdAt: clientAt };
+      if (i >= 0) arr[i] = r; else arr.push(r); ls.set(NK, arr); return id;
     }
     const id = existing?.src === 'cloud' ? existing.id : 'c_' + rid();
-    const rec = {
-      ownerId: S.user.uid, ownerName: myName() || 'משתתף', domainId: base.domainId, title: base.title,
-      myStory: base.myStory || '', era: base.era || '', year: base.year ?? null, weight: base.weight || 3,
-      privacy: base.privacy, perspectives: (base.perspectives || []).map(p => ({ author: p.author || '', story: p.story || '' })),
-      clientAt: base.clientAt, updAt: now,
-      createdAt: existing?.src === 'cloud' && existing.createdAt ? existing.createdAt : serverTimestamp()
-    };
-    await setDoc(doc(db, 'nodes', id), rec);
+    await setDoc(doc(db, 'nodes', id), { ...rec, ownerId: S.user.uid, ownerName: myName() || 'משתתף',
+      createdAt: existing?.src === 'cloud' && existing.createdAt ? existing.createdAt : serverTimestamp() });
     return id;
   },
   async remove(n) {
-    if (n.src === 'local') ls.set(SK, ls.get(SK, []).filter(x => x.id !== n.id));
+    if (n.src === 'local') ls.set(NK, ls.get(NK, []).filter(x => x.id !== n.id));
     else await deleteDoc(doc(db, 'nodes', n.id));
   }
 };
@@ -139,10 +176,7 @@ const Store = {
 /* ───────── Auth slot ───────── */
 function renderAuth() {
   const el = $('#auth-slot');
-  if (!S.user) {
-    el.innerHTML = `<button class="btn-google" id="btn-signin">${ic('i-g')}<span class="gl">התחברות עם גוגל</span></button>`;
-    $('#btn-signin').onclick = signIn; return;
-  }
+  if (!S.user) { el.innerHTML = `<button class="btn-google" id="btn-signin">${ic('i-g')}<span class="gl">התחברות עם גוגל</span></button>`; $('#btn-signin').onclick = signIn; return; }
   const nm = myName();
   const av = S.user.photoURL ? `<img src="${esc(S.user.photoURL)}" alt="" referrerpolicy="no-referrer">` : `<span class="ini">${esc((nm || '?')[0])}</span>`;
   el.innerHTML = `<button class="me-chip" id="me-chip" aria-haspopup="true"><span>${esc(nm)}</span>${av}</button>
@@ -150,31 +184,27 @@ function renderAuth() {
     <button data-act="rename">שינוי השם שמוצג</button><button data-act="out">התנתקות</button></div>`;
   const menu = $('#me-menu');
   $('#me-chip').onclick = e => { e.stopPropagation(); menu.classList.toggle('on'); };
-  document.addEventListener('click', () => menu.classList.remove('on'), { once: true });
+  document.addEventListener('click', () => menu.classList.remove('on'));
   menu.onclick = async e => {
     const a = e.target.dataset.act; if (!a) return;
-    if (a === 'out') { await signOut(auth); toast('התנתקת. צמתים אישיים נשארים במכשיר'); }
-    if (a === 'rename') {
-      const v = prompt('איך לקרוא לך?', myName()); if (v && v.trim()) { setProfile({ name: v.trim() }); renderAuth(); rerender(); setDoc(doc(db, 'users', S.user.uid), { name: v.trim(), updatedAt: serverTimestamp() }, { merge: true }).catch(() => {}); }
-    }
+    if (a === 'out') { await signOut(auth); toast('התנתקת. תחנות אישיות נשארות במכשיר'); }
+    if (a === 'rename') { const v = prompt('איך לקרוא לך?', myName()); if (v && v.trim()) { setProfile({ name: v.trim() }); renderAuth(); rerender(); setDoc(doc(db, 'users', S.user.uid), { name: v.trim(), updatedAt: serverTimestamp() }, { merge: true }).catch(() => {}); } }
   };
 }
 
 /* ───────── Router ───────── */
-function parse() {
-  const h = location.hash.replace(/^#\/?/, '');
-  const [wing = '', ...rest] = h.split('/');
-  return { wing: wing || 'portal', rest };
-}
+const parse = () => { const [wing = '', ...rest] = location.hash.replace(/^#\/?/, '').split('/'); return { wing: wing || 'portal', rest: rest.map(decodeURIComponent) }; };
+let threadAnim = null;
 function rerender() { route(true); }
 function route(soft = false) {
   const { wing, rest } = parse();
-  const w = ['portal', 'studio', 'web', 'horizon', 'constellation'].includes(wing) ? wing : 'portal';
+  const w = (wing === 's' || wing === 'u') ? 'horizon' : (['portal', 'studio', 'web', 'horizon', 'constellation'].includes(wing) ? wing : 'portal');
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + w));
   document.querySelectorAll('[data-wing]').forEach(a => a.classList.toggle('on', a.dataset.wing === w));
+  if (threadAnim) { cancelAnimationFrame(threadAnim); threadAnim = null; }
   if (w === 'portal') renderHero();
   if (w === 'studio') renderStudio(rest);
-  if (w === 'horizon') renderWall();
+  if (w === 'horizon') wing === 's' ? renderPublicStation(rest[0]) : wing === 'u' ? renderPortfolio(rest[0]) : renderWall();
   if (!soft) window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', () => route());
@@ -184,46 +214,31 @@ const go = h => { location.hash = h; };
 function renderHero() {
   const nm = myName(), card = $('#hero-card');
   if (!nm) {
-    card.innerHTML = `<div class="kicker">We · Us · Me · You</div>
-      <h1>מפת הצמתים</h1>
-      <p class="lead">מסע אל עצמך דרך הסיפורים שעיצבו אותך, ודרך החוטים שמחברים אותך לאחרים.</p>
+    card.innerHTML = `<div class="kicker">We · Us · Me · You</div><h1>מפת הצמתים</h1>
+      <p class="lead">סיפור החיים שלך כצירים של נושאים, ועל כל ציר תחנות. אודיו, אוכל, אהבה, חלומות: כל פרק נכתב, נחרז על החוט, ומזמין אחרים להצטרף למסע.</p>
       <label class="field-lbl" for="hero-name">איך לקרוא לך?</label>
       <input class="name-in" id="hero-name" autocomplete="given-name" placeholder="השם שלך">
       <button class="btn btn-main btn-full" id="hero-go">להתחיל את המסע</button>
-      <div class="hero-note">${ic('i-lock')}<span>אפשר להתחיל בלי להירשם. צמתים שתסמן כאישיים נשארים רק במכשיר שלך.</span></div>`;
-    const go1 = () => { const v = $('#hero-name').value.trim(); if (!v) { toast('נא לכתוב שם'); $('#hero-name').focus(); return; } setProfile({ name: v, createdAt: Date.now() }); go('#/studio'); };
-    $('#hero-go').onclick = go1; $('#hero-name').onkeydown = e => { if (e.key === 'Enter') go1(); };
+      <div class="hero-note">${ic('i-lock')}<span>אפשר להתחיל בלי להירשם. תחנות שתסמן כאישיות נשארות רק במכשיר שלך.</span></div>`;
+    const f = () => { const v = $('#hero-name').value.trim(); if (!v) { toast('נא לכתוב שם'); $('#hero-name').focus(); return; } setProfile({ name: v, createdAt: Date.now() }); go('#/studio'); };
+    $('#hero-go').onclick = f; $('#hero-name').onkeydown = e => { if (e.key === 'Enter') f(); };
   } else {
-    const n = Store.all().length;
-    card.innerHTML = `<div class="kicker">We · Us · Me · You</div>
-      <h1>שלום, ${esc(nm)}</h1>
-      <p class="lead">${n ? `במפה שלך יש כבר ${n} ${n === 1 ? 'צומת' : 'צמתים'}. איזה רגע מחכה להיכתב היום?` : 'המפה שלך מחכה לצומת הראשון. איזה רגע עיצב אותך?'}</p>
-      <div class="hero-row"><a class="btn btn-main" href="#/studio">${n ? 'להמשיך לסדנה' : 'לכתוב את הצומת הראשון'}</a><a class="btn btn-soft" href="#/horizon">לקרוא את הקיר</a></div>
-      <div class="hero-note">${ic('i-lock')}<span>${S.user ? 'אתה מחובר. צמתים מוגנים ופתוחים נשמרים בחשבון שלך, ואישיים נשארים במכשיר.' : 'כדי לשתף צמתים עם משתתפים אחרים, התחבר עם גוגל בפינה העליונה.'}</span></div>`;
+    const na = Axes.all().length, ns = Stations.all().length;
+    card.innerHTML = `<div class="kicker">We · Us · Me · You</div><h1>שלום, ${esc(nm)}</h1>
+      <p class="lead">${na ? `יש לך ${plural(na, 'ציר', 'צירים')} ו-${plural(ns, 'תחנה', 'תחנות')}. איזה פרק מחכה להיכתב היום?` : 'בוא נפתח את הציר הראשון שלך. על איזה נושא בחיים יש לך הכי הרבה סיפורים?'}</p>
+      <div class="hero-row"><a class="btn btn-main" href="#/studio">${na ? 'לחוטים שלי' : 'לפתוח ציר ראשון'}</a><a class="btn btn-soft" href="#/horizon">לקרוא את הקיר</a></div>
+      <div class="hero-note">${ic('i-lock')}<span>${S.user ? 'אתה מחובר. תחנות מוגנות ופתוחות נשמרות בחשבון, ואישיות נשארות במכשיר.' : 'כדי לשתף פרקים ולהזמין אחרים, התחבר עם גוגל בפינה העליונה.'}</span></div>`;
   }
-  drawThreads();
+  drawHeroThreads();
 }
-let threadsDrawn = false;
-function drawThreads() {
-  if (threadsDrawn) return; threadsDrawn = true;
+let heroDrawn = false;
+function drawHeroThreads() {
+  if (heroDrawn) return; heroDrawn = true;
   const svg = $('#hero-threads'); if (!svg) return;
   const cols = ['#d4a13c', '#c0623f', '#6f8a55', '#d4a13c', '#8a68a8'];
-  const paths = [
-    'M1180 330 C980 250 820 420 620 330 S320 300 120 360',
-    'M1170 360 C1000 470 800 300 600 400 S330 470 100 420',
-    'M1190 300 C1030 180 850 300 660 250 S360 210 140 280',
-    'M1160 600 C980 540 820 700 600 620 S300 600 80 660',
-    'M1175 390 C980 380 860 520 640 470 S360 520 120 500'
-  ];
-  let html = '';
-  paths.forEach((d, i) => {
-    html += `<path id="tp${i}" d="${d}" stroke="${cols[i]}" stroke-width="${i % 2 ? 1.4 : 2}" opacity=".55" stroke-dasharray="2 10">
-      <animate attributeName="stroke-dashoffset" from="0" to="-240" dur="${9 + i * 2}s" repeatCount="indefinite"/></path>`;
-    for (let k = 0; k < 2; k++) {
-      html += `<circle r="${5 + (i % 3)}" fill="${cols[i]}" opacity=".9"><animateMotion dur="${14 + i * 3}s" begin="${-k * 7 - i}s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="linear"><mpath href="#tp${i}"/></animateMotion></circle>`;
-    }
-  });
-  svg.innerHTML = html;
+  const paths = ['M1180 330 C980 250 820 420 620 330 S320 300 120 360','M1170 360 C1000 470 800 300 600 400 S330 470 100 420','M1190 300 C1030 180 850 300 660 250 S360 210 140 280','M1160 600 C980 540 820 700 600 620 S300 600 80 660','M1175 390 C980 380 860 520 640 470 S360 520 120 500'];
+  svg.innerHTML = paths.map((d, i) => `<path id="tp${i}" d="${d}" stroke="${cols[i]}" stroke-width="${i % 2 ? 1.4 : 2}" opacity=".55" stroke-dasharray="2 10"><animate attributeName="stroke-dashoffset" from="0" to="-240" dur="${9 + i * 2}s" repeatCount="indefinite"/></path>` +
+    [0, 1].map(k => `<circle r="${5 + (i % 3)}" fill="${cols[i]}" opacity=".9"><animateMotion dur="${14 + i * 3}s" begin="${-k * 7 - i}s" repeatCount="indefinite"><mpath href="#tp${i}"/></animateMotion></circle>`).join('')).join('');
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) svg.pauseAnimations?.();
 }
 
@@ -285,13 +300,16 @@ const ZONES = {
   path:  { g:[[200,332,30]], lab:[236,336,'start'] }
 };
 
-function studioHead(sub = 'map') {
-  const nm = myName(), n = Store.all().length;
+function studioHead(sub) {
+  const nm = myName(), na = Axes.all().length, ns = Stations.all().length;
   return `<div class="page-head"><div><h1>סדנת יצירת הסיפור</h1><div class="latin">The Story Studio</div>
-    ${nm ? `<div class="who">המפה של ${esc(nm)} · ${n} ${n === 1 ? 'צומת' : 'צמתים'}</div>` : ''}</div>
-    <a class="btn btn-main" href="#/studio/add">${ic('i-plus')}צומת חדש</a></div>
-    <div class="subtabs" role="tablist"><button class="${sub === 'map' ? 'on' : ''}" onclick="location.hash='#/studio'">המפה</button>
-    <button class="${sub === 'all' ? 'on' : ''}" onclick="location.hash='#/studio/all'">כל הצמתים</button></div>`;
+    ${nm ? `<div class="who">${esc(nm)} · ${plural(na, 'ציר', 'צירים')} · ${plural(ns, 'תחנה', 'תחנות')}</div>` : ''}</div>
+    <a class="btn btn-main" href="#/studio/new-axis">${ic('i-plus')}ציר נושא חדש</a></div>
+    <div class="subtabs"><button class="${sub === 'threads' ? 'on' : ''}" onclick="location.hash='#/studio'">החוטים שלי</button>
+    <button class="${sub === 'body' ? 'on' : ''}" onclick="location.hash='#/studio/body'">האדם במעגל</button></div>`;
+}
+function emptyArt() {
+  return `<svg viewBox="0 0 120 60" aria-hidden="true"><path d="M4 34 C30 14 50 50 70 30 S104 22 116 30" fill="none" stroke="#94681a" stroke-width="1.6" stroke-dasharray="2 6" stroke-linecap="round"/><circle cx="30" cy="26" r="6" fill="#6f8a55"/><circle cx="62" cy="36" r="8" fill="#fffaf0" stroke="#c0623f" stroke-width="1.6" stroke-dasharray="3 3"/><circle cx="96" cy="26" r="5" fill="#d4a13c"/></svg>`;
 }
 
 function renderStudio(rest) {
@@ -305,32 +323,167 @@ function renderStudio(rest) {
     $('#st-go').onclick = f; $('#st-name').onkeydown = e => e.key === 'Enter' && f(); $('#st-g').onclick = e => { e.preventDefault(); signIn(); };
     return;
   }
-  const [sub, id] = rest;
-  if (sub === 'domain') return renderDomain(root, id);
-  if (sub === 'node') return renderNode(root, id);
-  if (sub === 'add') return renderForm(root, null, id);
-  if (sub === 'edit') return renderForm(root, id);
-  if (sub === 'post') return renderPost(root, id);
-  if (sub === 'all') return renderAll(root);
-  renderMap(root);
+  const [sub, id, extra] = rest;
+  if (sub === 'new-axis') return renderAxisForm(root, null, id);
+  if (sub === 'edit-axis') return renderAxisForm(root, id);
+  if (sub === 'axis') return renderAxis(root, id);
+  if (sub === 'station') return renderStation(root, id);
+  if (sub === 'new-station') return renderStationForm(root, null, id);
+  if (sub === 'edit-station') return renderStationForm(root, id);
+  if (sub === 'polish') return renderPolish(root, id);
+  if (sub === 'body') return renderBody(root, id);
+  renderThreads(root);
 }
 
-function emptyArt() {
-  return `<svg viewBox="0 0 120 60" aria-hidden="true"><path d="M4 34 C30 14 50 50 70 30 S104 22 116 30" fill="none" stroke="#94681a" stroke-width="1.6" stroke-dasharray="2 6" stroke-linecap="round"/>
-  <circle cx="30" cy="26" r="6" fill="#6f8a55"/><circle cx="62" cy="36" r="8" fill="#fffaf0" stroke="#c0623f" stroke-width="1.6" stroke-dasharray="3 3"/><circle cx="96" cy="26" r="5" fill="#d4a13c"/></svg>`;
+/* — Threads view: strands flowing from the head (facing the future) back toward the past — */
+const HEAD = `<g class="head" filter="url(#th-ink)" transform="translate(8 70) scale(.7)">
+  <path d="M150 300 C150 280 152 262 158 248 C176 236 186 214 188 190 C192 160 186 128 168 104 C150 80 120 68 92 72 C66 76 50 94 46 116 C44 126 46 134 44 142 L34 162 C32 166 34 169 38 169 L44 170 C44 175 42 178 45 181 C43 185 46 189 49 190 C47 196 50 202 56 205 C64 209 72 207 78 212 C84 220 84 236 82 250 C70 262 52 272 30 282 L14 330 L150 330 Z" fill="url(#th-skin)" stroke="#6e5034" stroke-width="1.6" stroke-linejoin="round"/>
+  <g fill="none" stroke="#6e5034" stroke-linecap="round" stroke-width="1" opacity=".55"><path d="M62 132 c4-2 9-2 12 1"/><path d="M122 140 c6 4 8 12 4 20"/><path d="M60 180 c3 1 6 1 8-1"/></g></g>`;
+function strandPath(i, n, phase, off = 0) {
+  const y0 = 150 + (n > 1 ? i * (64 / (n - 1)) : 32) + off * 2;          // root on the back of the head
+  const x0 = 128 + Math.sin(((y0 - 150) / 64) * Math.PI) * 10;
+  const yEnd = 46 + (n > 1 ? i * (360 / (n - 1)) : 180) + off * 7;
+  const x1 = 414, pts = [], curl = i % 3 === 1;
+  for (let k = 0; k <= 44; k++) {
+    const t = k / 44, x = x0 + (x1 - x0) * t;
+    const amp = 4 + 22 * t;
+    let y = y0 + (yEnd - y0) * (1 - Math.pow(1 - t, 1.7)) + Math.sin(t * 6.5 + i * 1.7 + phase + off * .9) * amp * (0.35 + 0.65 * t);
+    let xx = x;
+    if (curl && t > .84) { const u = (t - .84) / .16 * Math.PI * 1.7; xx -= Math.sin(u) * 9; y += (1 - Math.cos(u)) * 6; }
+    pts.push([xx, y]);
+  }
+  let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let k = 1; k < pts.length - 1; k++) { const [xa, ya] = pts[k], [xb, yb] = pts[k + 1]; d += ` Q${xa.toFixed(1)} ${ya.toFixed(1)} ${((xa + xb) / 2).toFixed(1)} ${((ya + yb) / 2).toFixed(1)}`; }
+  return d;
+}
+const stage = s => (s.insight || '').trim() ? 'gem' : (s.myStory || '').trim() ? 'bead' : 'knot';
+function beadSvg(st, color) {
+  const k = stage(st);
+  if (k === 'gem') return `<g class="gem"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="${color}" stroke="#fff" stroke-width=".9"/><polyline points="-8,-2 8,-2" stroke="rgba(255,255,255,.8)" stroke-width=".8" fill="none"/><polyline points="-3.5,-2 0,-10 3.5,-2 0,11" stroke="rgba(255,255,255,.55)" stroke-width=".6" fill="none"/><circle r="15" fill="${color}" opacity=".12"/></g>`;
+  if (k === 'bead') return `<circle r="6.5" fill="url(#th-bead-${color.slice(1)})" stroke="${color}" stroke-width=".6"/>`;
+  return `<g><circle r="4" fill="#fbf3e4" stroke="${color}" stroke-width="1.4"/><path d="M-5 -3 L5 3 M-5 3 L5 -3" stroke="${color}" stroke-width=".8" opacity=".6"/></g>`;
+}
+const PROMPTS = {
+  story: ['איפה זה קרה? תאר את המקום כאילו אתה עומד בו עכשיו.','מה שמעת שם? איזה צליל, ריח או מגע עולה כשאתה נזכר?','מי היה שם איתך, ומה הוא אמר או עשה?','כמה היית אז? מה עוד קרה בחיים שלך באותה תקופה?','מה הרגשת ברגע הזה, ומה הרגשת אחר כך?','מה השתנה בך בעקבות זה?','איך התחנה הזו הובילה לתחנה הבאה על הציר?','איזה חפץ, תמונה או משפט נשארו לך מהרגע הזה?'],
+  insight: ['מה אתה יודע היום שלא ידעת אז?','איזה דפוס חוזר אתה מזהה בין התחנות על הציר הזה?','מה הסיפור הזה לימד אותך על עצמך?','איזה כוח, כישרון או אהבה נולדו כאן?','אם היית מסכם את הפרק במשפט אחד, מה הוא היה?','מה היית אומר היום לעצמך של אז?']
+};
+function promptHelper(btn, target, list) {
+  let i = Math.floor(Math.random() * list.length);
+  btn.onclick = () => { target.textContent = list[i % list.length]; target.classList.add('on'); i++; };
+}
+function dictate(btn, ta) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { btn.style.display = 'none'; return; }
+  let rec = null;
+  btn.onclick = () => {
+    if (rec) { rec.stop(); return; }
+    rec = new SR(); rec.lang = 'he-IL'; rec.continuous = true; rec.interimResults = false;
+    rec.onresult = e => { for (let k = e.resultIndex; k < e.results.length; k++) if (e.results[k].isFinal) ta.value += (ta.value && !/\s$/.test(ta.value) ? ' ' : '') + e.results[k][0].transcript; };
+    rec.onend = () => { rec = null; btn.classList.remove('rec'); btn.lastChild.textContent = 'לספר בקול'; };
+    rec.onerror = () => toast('ההקלטה לא הצליחה. בדוק הרשאת מיקרופון');
+    rec.start(); btn.classList.add('rec'); btn.lastChild.textContent = 'מקליט… לחץ לסיום';
+  };
+}
+/* — World window: what happened in the world that year (Hebrew Wikipedia) — */
+const WIKI = 'https://he.wikipedia.org/w/api.php?format=json&origin=*&';
+async function worldWindow(el, s, canAttach) {
+  if (!s.year) { el.innerHTML = `<p class="ww-empty">הוסף שנה לתחנה כדי לראות מה קרה אז בעולם.</p>`; return; }
+  el.innerHTML = `<p class="ww-empty">מחפש מה קרה ב-${s.year}…</p>`;
+  const items = [];
+  try {
+    const r = await fetch(WIKI + 'action=query&prop=extracts&explaintext=1&redirects=1&titles=' + s.year).then(r => r.json());
+    const pg = Object.values(r.query?.pages || {})[0]; const tx = pg?.extract || '';
+    const sec = (tx.split(/\n==\s*אירועים\s*==\n/)[1] || '').split(/\n==\s[^=]/)[0];
+    sec.split('\n').map(l => l.trim()).filter(l => l.length > 25 && !/^=/.test(l)).slice(0, 5)
+      .forEach(l => items.push({ t: l, u: 'https://he.wikipedia.org/wiki/' + s.year, k: 'year' }));
+  } catch (e) { console.warn(e); }
+  const terms = (s.tags && s.tags.length ? s.tags.slice(0, 2) : [String(s.axisTitle || '').replace(/(שלי|^אני ו|לאורך חיי)/g, '').trim()]).filter(Boolean);
+  for (const term of terms) {
+    try {
+      const r = await fetch(WIKI + 'action=query&list=search&srlimit=3&srsearch=' + encodeURIComponent(term + ' ' + s.year)).then(r => r.json());
+      (r.query?.search || []).forEach(x => items.push({ t: x.title + ': ' + x.snippet.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').slice(0, 160) + '…', u: 'https://he.wikipedia.org/wiki/' + encodeURIComponent(x.title.replace(/ /g, '_')), k: 'topic' }));
+    } catch {}
+  }
+  if (!items.length) { el.innerHTML = `<p class="ww-empty">לא מצאנו מידע על ${s.year} כרגע.</p>`; return; }
+  const att = new Set((s.world || []).map(w => w.u + w.t));
+  el.innerHTML = `<ul class="ww">${items.map((it, i) => `<li class="${it.k}"><a href="${esc(it.u)}" target="_blank" rel="noopener">${esc(it.t)}</a>
+    ${canAttach ? (att.has(it.u + it.t) ? `<span class="att">צורף</span>` : `<button class="lnk" data-i="${i}">לצרף לפרק</button>`) : ''}</li>`).join('')}</ul><p class="ww-src">מתוך ויקיפדיה העברית</p>`;
+  if (canAttach) el.onclick = async e => {
+    const b = e.target.closest('[data-i]'); if (!b) return;
+    const it = items[+b.dataset.i]; const world = [...(s.world || []), { t: it.t.slice(0, 300), u: it.u }].slice(-5);
+    try { await Stations.save({ ...s, world }, s); toast('צורף לפרק'); } catch { toast('לא הצלחנו לצרף. נסה שוב'); }
+  };
 }
 
-function entryRow(n) {
-  const d = dom(n.domainId), e = era(n.era), p = priv(n.privacy), per = n.perspectives || [];
-  return `<button class="entry" style="--dc:${d?.color}" onclick="location.hash='#/studio/node/${esc(n.id)}'">
-    <div class="t"><i></i>${esc(n.title || 'ללא כותרת')}</div>
-    <div class="m">${d?.name || ''}${e ? ' · ' + e.name : ''}${n.year ? ' · ' + esc(n.year) : ''} · ${ic(p.icon)}${p.name}${per.length ? ` · ${per.length} ${per.length > 1 ? 'זוויות' : 'זווית'}` : ''}</div>
-    ${n.myStory ? `<div class="x">${esc(n.myStory)}</div>` : ''}</button>`;
+function renderThreads(root) {
+  const axes = Axes.all();
+  const profile = getProfile();
+  root.innerHTML = studioHead('threads') + (axes.length ? `
+    <div class="threads-wrap">
+      <svg class="threads" id="threads" viewBox="0 0 420 460" aria-label="החוטים שלי: צירי הנושא יוצאים מהראש ונעים אל העבר"></svg>
+      <div class="threads-legend"><span><svg viewBox="-6 -6 12 12" width="11"><circle r="4" fill="none" stroke="#94681a" stroke-width="1.4"/></svg>קשר: תחנה שמחכה לסיפור</span><span><svg viewBox="-7 -7 14 14" width="12"><circle r="6" fill="#d4a13c"/></svg>חרוז: סיפור</span><span><svg viewBox="-9 -11 18 23" width="13"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="#c0623f"/></svg>יהלום: תובנה והסיפור שהביא אליה</span><span>ליד הראש: היום. בקצה החוט: הילדות</span></div>
+    </div>
+    <div class="axis-list">${axes.map(a => { const st = Stations.byAxis(a.id); const w = st.filter(s => stage(s) !== 'knot').length, g = st.filter(s => stage(s) === 'gem').length;
+      return `<a class="axis-row" href="#/studio/axis/${a.id}" style="--ac:${a.color}"><span class="sw"></span><span class="nm">${esc(a.title)}</span><span class="ct">${plural(st.length, 'תחנה', 'תחנות')}${w ? ` · ${plural(w, 'חרוז', 'חרוזים')}` : ''}${g ? ` · ${plural(g, 'יהלום', 'יהלומים')}` : ''}</span>${ic('i-back')}</a>`; }).join('')}</div>
+    <p class="birth-q">${profile.birthYear ? `החוטים מתחילים בשנת ${profile.birthYear}. ` : ''}<a href="#" id="by">${profile.birthYear ? 'לשנות' : 'מה שנת הלידה שלך? (כדי למקם תחנות על החוט)'}</a></p>`
+    : `<div class="empty" style="padding-top:20px">${emptyArt()}<p style="max-width:44ch">כל ציר הוא נושא אחד בחיים שלך, ועליו תחנות לפי סדר הזמן. למשל "האודיו שלי": הפטיפון של ההורים, מערכת הסטריאו הראשונה, הרדיו שפירקת…</p>
+      <a class="btn btn-main" href="#/studio/new-axis">לפתוח את הציר הראשון</a>
+      <div class="sugg" style="justify-content:center;margin-top:22px">${SUGGEST.slice(0, 8).map(([t]) => `<a class="chip" href="#/studio/new-axis/${encodeURIComponent(t)}">${esc(t)}</a>`).join('')}</div></div>`);
+  if (!axes.length) return;
+  $('#by').onclick = e => { e.preventDefault(); const v = parseInt(prompt('שנת לידה (למשל 1968)', profile.birthYear || '')); if (v > 1900 && v <= THIS_YEAR) { setProfile({ birthYear: v }); rerender(); } };
+  const svg = $('#threads');
+  const n = axes.length;
+  const allSt = Stations.all();
+  const minYear = profile.birthYear || Math.min(THIS_YEAR - 40, ...allSt.map(s => s.year || THIS_YEAR)) - 2;
+  const span = Math.max(5, THIS_YEAR - minYear);
+  const grads = [...new Set(axes.map(a => a.color))].map(c => `<radialGradient id="th-bead-${c.slice(1)}" cx="35%" cy="30%"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".8"/></radialGradient>`).join('');
+  svg.innerHTML = `<defs><filter id="th-ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter>
+    <radialGradient id="th-skin" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fbf0dc"/><stop offset="1" stop-color="#ead5ae"/></radialGradient>${grads}</defs>
+    <g class="time" font-family="Noto Sans Hebrew" font-size="11" fill="#9a8471" style="direction:ltr"><text x="150" y="452" text-anchor="middle">היום</text><text x="410" y="452" text-anchor="end">${minYear}</text>
+    <path d="M150 440 H410" stroke="#c9b597" stroke-dasharray="2 4"/><path d="M404 436 l6 4 -6 4" stroke="#c9b597" fill="none"/></g>
+    <g class="dust" fill="#d4a13c">${Array.from({ length: 26 }, (_, k) => `<circle cx="${(170 + (k * 97) % 240).toFixed(0)}" cy="${(30 + (k * 151) % 390).toFixed(0)}" r="${(0.6 + (k % 3) * .5).toFixed(1)}" opacity="${(.25 + (k % 4) * .12).toFixed(2)}"/>`).join('')}</g>
+    <g id="strands"></g>${HEAD}`;
+  const g = $('#strands');
+  g.innerHTML = axes.map((a, i) => { const st = Stations.byAxis(a.id);
+    return `<g class="strand" data-a="${a.id}" style="cursor:pointer"><path class="s-hit" d="" stroke="transparent" stroke-width="16" fill="none"/>
+      <path class="s-line" d="" stroke="${a.color}" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".85"/>
+      <path class="s-f1" d="" stroke="${a.color}" stroke-width=".7" fill="none" opacity=".5"/><path class="s-f2" d="" stroke="${a.color}" stroke-width=".55" fill="none" opacity=".35"/>
+      ${st.map(s => `<g class="bead" data-s="${s.id}" data-y="${s.year || ''}"><title>${esc(s.title)}${s.year ? ' · ' + s.year : ''}</title>${beadSvg(s, a.color)}</g>`).join('')}
+      <text class="s-lab" font-family="Frank Ruhl Libre" font-size="14" font-weight="600" fill="${a.color}" text-anchor="middle" style="direction:ltr;paint-order:stroke" stroke="#fbf3e4" stroke-width="3">${esc(a.title)}</text></g>`; }).join('');
+  const strands = [...g.querySelectorAll('.strand')];
+  strands.forEach((el, i) => {
+    el.addEventListener('click', e => { const b = e.target.closest('.bead'); go(b ? '#/studio/station/' + b.dataset.s : '#/studio/axis/' + el.dataset.a); });
+  });
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const t0 = performance.now();
+  const frame = now => {
+    const phase = reduce ? 0 : (now - t0) / 2600;
+    strands.forEach((el, i) => {
+      const d = strandPath(i, n, phase * (0.7 + (i % 4) * .15));
+      el.querySelector('.s-line').setAttribute('d', d); el.querySelector('.s-hit').setAttribute('d', d);
+      el.querySelector('.s-f1').setAttribute('d', strandPath(i, n, phase * (0.7 + (i % 4) * .15) + .5, 1)); el.querySelector('.s-f2').setAttribute('d', strandPath(i, n, phase * (0.7 + (i % 4) * .15) - .6, -1));
+      const p = el.querySelector('.s-line'), L = p.getTotalLength();
+      const beads = [...el.querySelectorAll('.bead')];
+      beads.forEach((b, k) => {
+        const y = +b.dataset.y;
+        const rank = 1 - (k + 0.5) / beads.length;                    // stations sorted old→new; old = far end
+        const tt = y ? Math.min(1, Math.max(0, (THIS_YEAR - y) / span)) : rank;
+        const t = .14 + .8 * (0.45 * tt + 0.55 * rank);
+        const pt = p.getPointAtLength(L * t);
+        b.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
+      });
+      const lp = p.getPointAtLength(L * .3), lab = el.querySelector('.s-lab');
+      lab.setAttribute('x', lp.x.toFixed(1)); lab.setAttribute('y', (lp.y - 9).toFixed(1));
+    });
+    if (!reduce && location.hash.replace(/^#\/?/, '').split('/')[0] === 'studio') threadAnim = requestAnimationFrame(frame);
+  };
+  threadAnim = requestAnimationFrame(frame);
 }
 
-function renderMap(root) {
-  const nodes = Store.all();
-  const counts = Object.fromEntries(DOMAINS.map(d => [d.id, nodes.filter(n => n.domainId === d.id).length]));
+/* — Body view (Vitruvian figure, axes grouped by domain) — */
+function renderBody(root, filter) {
+  const axes = Axes.all();
+  const counts = Object.fromEntries(DOMAINS.map(d => [d.id, axes.filter(a => a.domainId === d.id).length]));
   const max = Math.max(1, ...Object.values(counts));
   let grads = '', zs = '';
   DOMAINS.forEach(d => {
@@ -338,163 +491,379 @@ function renderMap(root) {
     grads += `<radialGradient id="vf-g-${d.id}"><stop offset="0" stop-color="${d.color}" stop-opacity=".85"/><stop offset=".55" stop-color="${d.color}" stop-opacity=".35"/><stop offset="1" stop-color="${d.color}" stop-opacity="0"/></radialGradient>`;
     const lbl = c ? c + ' · ' + d.name : d.name;
     const txt = ([x, y, a]) => `<text x="${x}" y="${y}" text-anchor="${a}" dominant-baseline="middle" font-family="Frank Ruhl Libre, serif" font-size="15" font-weight="500" fill="${d.deep}" style="direction:ltr">${lbl}</text>`;
-    zs += `<g class="zone" data-d="${d.id}" role="button" tabindex="0" aria-label="${d.name}${c ? ', ' + c + ' צמתים' : ''}">` +
-      z.g.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r * 1.6}" fill="url(#vf-g-${d.id})" opacity="${op}"/><circle cx="${x}" cy="${y}" r="${r}" fill="transparent" stroke="${d.color}" stroke-width="${c ? 1.3 : .8}" stroke-dasharray="${c ? '' : '2 3'}" opacity=".8"/>`).join('') +
-      (z.lead ? `<path d="M${z.lead[0]} L${z.lead[1]}" stroke="${d.color}" stroke-width=".8"/>` : '') +
-      txt(z.lab) + (z.lab2 ? txt(z.lab2) : '') + `</g>`;
+    zs += `<g class="zone" data-d="${d.id}" role="button" tabindex="0" aria-label="${d.name}">` +
+      z.g.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r * 1.6}" fill="url(#vf-g-${d.id})" opacity="${filter && filter !== d.id ? .15 : op}"/><circle cx="${x}" cy="${y}" r="${r}" fill="transparent" stroke="${d.color}" stroke-width="${c ? 1.3 : .8}" stroke-dasharray="${c ? '' : '2 3'}" opacity=".8"/>`).join('') +
+      (z.lead ? `<path d="M${z.lead[0]} L${z.lead[1]}" stroke="${d.color}" stroke-width=".8"/>` : '') + txt(z.lab) + (z.lab2 ? txt(z.lab2) : '') + `</g>`;
   });
   const sil = SIL.replace('__GRADS', grads).replace('__ZONES', zs);
-  const recent = nodes.slice(0, 5);
-  root.innerHTML = studioHead('map') + `<div class="studio-grid">
-    <div class="body-map">${sil}<div class="cap">האדם במעגל: לחץ על אזור כדי לפתוח את התחום</div></div>
-    <div><ul class="dom-list">${DOMAINS.map(d => `<li class="dom-row ${counts[d.id] ? 'has' : ''}" style="--dc:${d.color};--dcd:${d.deep}" onclick="location.hash='#/studio/domain/${d.id}'">
-      <span class="dot"></span><span class="nm">${d.name}</span><span class="ds">${d.desc}</span><span class="ct">${counts[d.id] ? counts[d.id] + ' ' + (counts[d.id] === 1 ? 'צומת' : 'צמתים') : 'ריק'}</span></li>`).join('')}</ul>
-    <div class="blk-title">צמתים אחרונים</div>
-    ${recent.length ? recent.map(entryRow).join('') : `<div class="empty">${emptyArt()}<p>עוד אין צמתים במפה. בחר תחום ותכתוב את הרגע הראשון שעולה לך.</p><a class="btn btn-main" href="#/studio/add">לכתוב צומת ראשון</a></div>`}
-    ${cloudNotice()}</div></div>`;
-  root.querySelectorAll('.zone').forEach(z => { z.onclick = () => go('#/studio/domain/' + z.dataset.d); z.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); z.onclick(); } }; });
-}
-function cloudNotice() {
-  if (S.user || !S.fbOk) return '';
-  return `<p style="font-size:14px;color:var(--ink-soft);margin-top:22px">צמתים מוגנים ופתוחים נשמרים בחשבון. <a href="#" onclick="event.preventDefault();window.__signIn()">להתחבר עם גוגל</a> כדי לראות אותם ולשתף.</p>`;
-}
-window.__signIn = signIn;
-
-function renderAll(root) {
-  const chips = [{ id: 'all', name: 'הכל' }, ...DOMAINS];
-  const nodes = Store.all().filter(n => S.beadFilter === 'all' || n.domainId === S.beadFilter);
-  root.innerHTML = studioHead('all') + `<div class="chips" style="margin-bottom:18px">${chips.map(c => `<button class="chip ${S.beadFilter === c.id ? 'on' : ''}" style="${c.color ? `--dc:${c.color};--dcd:${c.deep}` : ''}" data-f="${c.id}">${c.color ? '<i></i>' : ''}${c.name}</button>`).join('')}</div>
-    <div style="max-width:760px;padding-bottom:60px">${nodes.length ? nodes.map(entryRow).join('') : `<div class="empty">${emptyArt()}<p>אין צמתים כאן עדיין.</p></div>`}</div>`;
-  root.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.beadFilter = b.dataset.f; renderAll(root); });
+  const shown = filter ? DOMAINS.filter(d => d.id === filter) : DOMAINS;
+  root.innerHTML = studioHead('body') + `<div class="studio-grid"><div class="body-map">${sil}<div class="cap">האדם במעגל: כל ציר שייך לאזור בגוף. לחץ על אזור.</div></div>
+    <div>${shown.map(d => { const ax = axes.filter(a => a.domainId === d.id);
+      return `<div class="dom-block" style="--dc:${d.color};--dcd:${d.deep}"><h3><span class="dot"></span>${d.name}</h3><p>${d.desc}</p>
+      ${ax.length ? ax.map(a => `<a class="axis-row" href="#/studio/axis/${a.id}" style="--ac:${a.color}"><span class="sw"></span><span class="nm">${esc(a.title)}</span><span class="ct">${plural(Stations.byAxis(a.id).length, 'תחנה', 'תחנות')}</span>${ic('i-back')}</a>`).join('')
+        : `<a class="add-in" href="#/studio/new-axis//${d.id}">${ic('i-plus')}ציר חדש ב${d.name}</a>`}</div>`; }).join('')}
+      ${filter ? `<a class="back" href="#/studio/body">${ic('i-back')}כל האזורים</a>` : ''}</div></div>`;
+  root.querySelectorAll('.zone').forEach(z => { z.onclick = () => go('#/studio/body/' + z.dataset.d); z.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); z.onclick(); } }; });
 }
 
-function renderDomain(root, id) {
-  const d = dom(id); if (!d) return go('#/studio');
-  const nodes = Store.all().filter(n => n.domainId === id);
-  let tl = '';
-  const row = n => { const w = Math.min(5, Math.max(1, n.weight || 3)); return `<div class="bead-row"><span class="bd w${w}"></span>${entryRow(n)}</div>`; };
-  ERAS.forEach(e => { const en = nodes.filter(n => n.era === e.id); if (en.length) tl += `<div class="era"><b>${e.name}</b> · ${e.range}</div>` + en.map(row).join(''); });
-  const no = nodes.filter(n => !era(n.era)); if (no.length) tl += `<div class="era"><b>ללא תקופה</b></div>` + no.map(row).join('');
-  root.innerHTML = `<button class="back" onclick="location.hash='#/studio'">${ic('i-back')}חזרה למפה</button>
-    <div class="dom-hero" style="--dcd:${d.deep}"><h1>${d.name}</h1><p>${d.desc}</p>
-    <div class="acts"><a class="btn btn-main btn-sm" href="#/studio/add/${d.id}">${ic('i-plus')}צומת חדש ב${d.name}</a>
-    ${nodes.length ? `<a class="btn btn-soft btn-sm" href="#/studio/post/${d.id}">${ic('i-share')}להפוך לפוסט</a>` : ''}</div></div>
-    ${nodes.length ? `<div class="timeline" style="--dc:${d.color};max-width:780px">${tl}</div>` : `<div class="empty">${emptyArt()}<p>עוד אין צמתים בתחום ${d.name}. כל סיפור שתוסיף יקבל מקום על החוט, לפי התקופה בחיים.</p><a class="btn btn-main" href="#/studio/add/${d.id}">לכתוב את הצומת הראשון</a></div>`}`;
-}
 
-function renderNode(root, id) {
-  const n = Store.byId(id);
-  if (!n) { root.innerHTML = `<button class="back" onclick="history.back()">${ic('i-back')}חזרה</button><div class="empty">${S.user && !S.cloudReady ? '<p>טוען…</p>' : '<p>הצומת לא נמצא. אולי הוא נמחק, או שהוא שמור בחשבון ואינך מחובר.</p>'}</div>`; return; }
-  const d = dom(n.domainId), e = era(n.era), p = priv(n.privacy), per = n.perspectives || [];
-  const stars = [1, 2, 3, 4, 5].map(i => `<svg class="${i <= (n.weight || 3) ? 'on' : ''}"><use href="#i-star"/></svg>`).join('');
-  root.innerHTML = `<button class="back" onclick="location.hash='#/studio/domain/${n.domainId}'">${ic('i-back')}חזרה לתחום ${d?.name || ''}</button>
-    <article class="sheet" style="--dc:${d?.color}">
-      <div class="tag"><i></i>${d?.name || ''}${e ? ' · ' + e.name : ''}${n.year ? ' · ' + esc(n.year) : ''} · ${ic(p.icon)}${p.name}</div>
-      <h1>${esc(n.title || 'ללא כותרת')}</h1><div class="stars" aria-label="חשיבות ${n.weight || 3} מתוך 5">${stars}</div>
-      ${n.myStory ? `<div class="story-lbl">הסיפור שלי</div><div class="story">${esc(n.myStory)}</div>` : ''}
-      ${per.length ? `<div class="persp-intro">זוויות משלימות: כל מי שהיה שם מחזיק חלק מהתמונה.</div>` + per.map(x => `<div class="persp"><div class="who">${esc(x.author || 'עד אחר')}</div><div class="story" style="font-size:17px;margin:0">${esc(x.story)}</div></div>`).join('') : ''}
-      <div class="acts"><a class="btn btn-main btn-sm" href="#/studio/edit/${esc(n.id)}">עריכה והוספת זווית</a><button class="btn btn-danger btn-sm" id="del">מחיקה</button></div>
-    </article>`;
-  $('#del').onclick = async () => {
-    if (!await confirmDlg('למחוק את הצומת?', `"${n.title}" יימחק לצמיתות, כולל הזוויות שנוספו לו. אי אפשר לבטל את הפעולה.`, 'מחיקה')) return;
-    try { await Store.remove(n); toast('הצומת נמחק'); go('#/studio/domain/' + n.domainId); } catch { toast('המחיקה נכשלה. נסה שוב'); }
+/* — Outline: a list of chapter headlines becomes knots on the thread — */
+function parseOutline(text) {
+  const by = getProfile().birthYear;
+  return text.split(/\n+/).map(l => l.replace(/^\s*(?:[-–•*·]|\d{1,2}[.)])\s*/, '').trim()).filter(Boolean).map(l => {
+    let year = null, m = l.match(/(?:^|\D)((?:19|20)\d{2})(?:\D|$)/);
+    if (m) { year = +m[1]; l = l.replace(m[1], ''); }
+    else if (by && (m = l.match(/(?:בגיל|גיל)\s*(\d{1,2})/))) { year = by + +m[1]; }
+    l = l.replace(/[()\[\]]/g, '').replace(/\s*[-–,:]\s*$/, '').replace(/^\s*[-–,:]\s*/, '').replace(/\s{2,}/g, ' ').trim();
+    return l ? { title: l.slice(0, 160), year } : null;
+  }).filter(Boolean).slice(0, 40);
+}
+async function addOutline(axisId, text) {
+  const items = parseOutline(text);
+  for (const it of items) await Stations.save({ axisId, title: it.title, year: it.year, myStory: '', privacy: 'private' }, null);
+  return items.length;
+}
+const OUTLINE_HINT = 'כל שורה היא תחנה. אפשר להוסיף שנה או גיל בכל שורה, למשל:\n1975 הפטיפון של ההורים בסלון\nמערכת הסטריאו שחיכתה אחרי מחנה הקיץ (1979)\nבגיל 12, הרדיו הישן שפירקתי\nהטייפ שחיברתי לרמקול של הרדיו\nהחשמלאים ומערכת ההגברה באירועי המושב';
+
+
+/* — Axis form — */
+function renderAxisForm(root, editId) {
+  const [, p1, p2] = editId ? [] : parse().rest; // new-axis/<title>/<domain>
+  const ex = editId ? Axes.byId(editId) : null;
+  const used = Axes.all().map(a => a.color);
+  const F = { title: ex?.title || p1 || '', domainId: ex?.domainId || p2 || '', color: ex?.color || THREAD_COLORS.find(c => !used.includes(c)) || THREAD_COLORS[0] };
+  root.innerHTML = `<button class="back" onclick="history.back()">${ic('i-back')}חזרה</button>
+    <div class="page-head" style="padding-top:8px"><div><h1>${ex ? 'עריכת ציר' : 'ציר נושא חדש'}</h1><div class="who">ציר הוא נושא אחד בחיים שיש לך מה לספר עליו. עליו נקשרות התחנות לפי סדר הזמן.</div></div></div>
+    <div class="form">
+      <div class="fsec"><label class="flbl" for="a-title">שם הציר</label><div class="fhint">על מה יהיו הסיפורים? אפשר לבחור הצעה או לכתוב משהו משלך.</div>
+        <input class="in" id="a-title" maxlength="60" value="${esc(F.title)}" placeholder="למשל: האודיו שלי">
+        <div class="sugg">${SUGGEST.map(([t, d]) => `<button type="button" class="chip" data-t="${esc(t)}" data-d="${d}">${esc(t)}</button>`).join('')}</div></div>
+      ${ex ? '' : `<div class="fsec"><label class="flbl" for="a-outline">ראשי פרקים</label><div class="fhint">לא חובה. כתוב רשימה, שורה לכל תחנה, והכלי ימתח חוט ויקשור עליו את התחנות לפי השנים. את הסיפורים כותבים אחר כך.</div>
+        <textarea class="in" id="a-outline" style="min-height:150px" placeholder="${esc(OUTLINE_HINT)}"></textarea></div>`}
+      <div class="fsec"><span class="flbl">צבע החוט</span><div class="colors" id="a-col">${THREAD_COLORS.map(c => `<button type="button" data-v="${c}" style="--c:${c}" aria-label="צבע"></button>`).join('')}</div></div>
+      <div class="fsec"><span class="flbl">איפה הנושא הזה יושב בך?</span><div class="fhint">לא חובה. זה ממקם את הציר על "האדם במעגל".</div>
+        <div class="chips" id="a-dom">${DOMAINS.map(d => `<button type="button" class="chip" style="--dc:${d.color};--dcd:${d.deep}" data-v="${d.id}"><i></i>${d.name}</button>`).join('')}</div></div>
+      <div class="form-acts"><button class="btn btn-main" id="a-save">${ex ? 'שמירה' : 'למתוח את החוט'}</button>
+        ${ex ? `<button class="btn btn-danger" id="a-del">מחיקת הציר</button>` : `<button class="btn btn-soft" onclick="history.back()">ביטול</button>`}</div>
+    </div>`;
+  const paint = () => {
+    root.querySelectorAll('#a-col [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === F.color));
+    root.querySelectorAll('#a-dom [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === F.domainId));
+  };
+  $('#a-col').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { F.color = b.dataset.v; paint(); } };
+  $('#a-dom').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { F.domainId = F.domainId === b.dataset.v ? '' : b.dataset.v; paint(); } };
+  root.querySelector('.sugg').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { $('#a-title').value = b.dataset.t; if (!F.domainId) F.domainId = b.dataset.d; paint(); } };
+  paint();
+  $('#a-save').onclick = async () => {
+    const title = $('#a-title').value.trim(); if (!title) { $('#a-title').focus(); return toast('נא לתת שם לציר'); }
+    const btn = $('#a-save'); btn.disabled = true;
+    const id = await Axes.save({ ...(ex || {}), title, color: F.color, domainId: F.domainId });
+    if (ex) for (const s of Stations.byAxis(ex.id)) if (s.axisTitle !== title || s.axisColor !== F.color) await Stations.save({ ...s }, s).catch(() => {});
+    const ol = !ex && $('#a-outline') ? $('#a-outline').value.trim() : '';
+    if (ol) { const n = await addOutline(id, ol); toast(`החוט נמתח, ועליו ${plural(n, 'תחנה', 'תחנות')}`); go('#/studio/axis/' + id); return; }
+    toast(ex ? 'הציר עודכן' : 'החוט נמתח. עכשיו התחנה הראשונה'); go(ex ? '#/studio/axis/' + id : '#/studio/new-station/' + id);
+  };
+  if (ex) $('#a-del').onclick = async () => {
+    const st = Stations.byAxis(ex.id);
+    if (!await confirmDlg('למחוק את הציר?', `"${ex.title}" יימחק${st.length ? ` יחד עם ${plural(st.length, 'תחנה', 'התחנות')} שעליו` : ''}. אי אפשר לבטל את הפעולה.`, 'מחיקה')) return;
+    try { for (const s of st) await Stations.remove(s); await Axes.remove(ex); toast('הציר נמחק'); go('#/studio'); } catch { toast('המחיקה נכשלה. נסה שוב'); }
   };
 }
 
-function renderForm(root, editId, presetDomain) {
-  const ex = editId ? Store.byId(editId) : null;
-  if (editId && !ex) return renderNode(root, editId);
-  const F = { domainId: ex?.domainId || presetDomain || '', era: ex?.era || '', weight: ex?.weight || 3, privacy: ex?.privacy || 'private' };
-  const per = (ex?.perspectives || []).slice();
+/* — Axis timeline — */
+function renderAxis(root, id) {
+  const a = Axes.byId(id);
+  if (!a) { root.innerHTML = `<button class="back" onclick="location.hash='#/studio'">${ic('i-back')}לחוטים שלי</button><div class="empty"><p>${S.user && !S.cloudReady ? 'טוען…' : 'הציר לא נמצא.'}</p></div>`; return; }
+  const st = Stations.byAxis(id), d = dom(a.domainId);
+  const mk = k => k === 'gem' ? '<svg viewBox="-9 -11 18 23"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="currentColor"/></svg>' : k === 'bead' ? '<span class="bd"></span>' : '';
+  root.innerHTML = `<button class="back" onclick="location.hash='#/studio'">${ic('i-back')}לחוטים שלי</button>
+    <div class="dom-hero" style="--dcd:${a.color}"><h1>${esc(a.title)}</h1>
+      <p>${d ? `ציר ב${d.name} · ` : ''}${plural(st.length, 'תחנה', 'תחנות')} על החוט</p>
+      <div class="acts"><a class="btn btn-soft btn-sm" href="#/studio/edit-axis/${a.id}">עריכת הציר</a></div></div>
+    <form class="quick" id="quick"><span class="flbl">לקשור תחנה חדשה לחוט</span><div class="fhint">רושמים עכשיו כותרת ושנה, ואת הסיפור כותבים מתי שבא.</div>
+      <div class="quick-row"><input class="in" id="q-title" maxlength="160" placeholder="למשל: הפטיפון של ההורים בסלון"><input class="in yr" id="q-year" type="number" inputmode="numeric" placeholder="שנה"><button class="btn btn-main" type="submit">${ic('i-plus')}לקשור</button></div>
+      <details class="outline"><summary>או לכתוב רשימה של ראשי פרקים</summary>
+        <textarea class="in" id="q-outline" style="min-height:150px;margin-top:10px" placeholder="${esc(OUTLINE_HINT)}"></textarea>
+        <button class="btn btn-main btn-sm" type="button" id="q-ol" style="margin-top:10px">למתוח את החוט</button></details></form>
+    ${st.length ? `<ol class="line" style="--ac:${a.color}">${st.map(s => { const k = stage(s), p = priv(s.privacy);
+      return `<li class="k-${k}"><span class="mk">${mk(k)}</span>
+        <a href="#/studio/station/${esc(s.id)}"><span class="yr">${s.year || '?'}</span><b>${esc(s.title)}</b>
+        <span class="m">${k === 'gem' ? 'יהלום: תובנה' : k === 'bead' ? 'חרוז: סיפור' : 'מחכה לסיפור'} · ${ic(p.icon)}${p.name}</span>
+        ${k === 'gem' ? `<span class="ins">${esc(s.insight)}</span>` : k === 'bead' ? `<span class="x">${esc(s.myStory)}</span>` : ''}</a>
+        ${k === 'knot' ? `<a class="write" href="#/studio/edit-station/${esc(s.id)}">לכתוב את הסיפור</a>` : k === 'bead' ? `<a class="write" href="#/studio/polish/${esc(s.id)}">לטש ליהלום</a>` : ''}</li>`; }).join('')}</ol>`
+      : `<div class="empty">${emptyArt()}<p>הציר עוד ריק. מה התחנה הכי מוקדמת שאתה זוכר בנושא הזה?</p></div>`}`;
+  $('#quick').onsubmit = async e => {
+    e.preventDefault(); const t = $('#q-title').value.trim(); if (!t) { $('#q-title').focus(); return toast('נא לכתוב כותרת לתחנה'); }
+    await Stations.save({ axisId: id, title: t, year: parseInt($('#q-year').value) || null, myStory: '', privacy: 'private' }, null);
+    toast('תחנה חדשה נקשרה לחוט'); rerender(); setTimeout(() => $('#q-title')?.focus(), 50);
+  };
+  $('#q-ol').onclick = async () => {
+    const t = $('#q-outline').value.trim(); if (!t) { $('#q-outline').focus(); return toast('כתוב רשימה, שורה לכל תחנה'); }
+    const n = await addOutline(id, t); toast(`${plural(n, 'תחנה נקשרה', 'תחנות נקשרו')} לחוט`); rerender();
+  };
+}
+
+
+/* — Gemini bridge: copy an interviewer prompt, paste back a structured block — */
+function geminiPrompt(s, a) {
+  const st = Stations.byAxis(s.axisId || a?.id), i = st.findIndex(x => x.id === s.id);
+  const prev = i > 0 ? st[i - 1] : null, next = i >= 0 ? st[i + 1] : null;
+  return `אתה מראיין ועורך סיפורי חיים בעברית. אתה עוזר לי לכתוב פרק אחד במסע שלי בכלי WUMY · מפת הצמתים.
+
+ההקשר:
+- ציר הנושא: "${a?.title || s.axisTitle}"
+- התחנה: "${s.title || ''}"${s.year ? `\n- שנה: ${s.year}` : ''}${s.place ? `\n- מקום: ${s.place}` : ''}${prev ? `\n- התחנה הקודמת על הציר: "${prev.title}"${prev.year ? ` (${prev.year})` : ''}` : ''}${next ? `\n- התחנה הבאה על הציר: "${next.title}"${next.year ? ` (${next.year})` : ''}` : ''}${(s.myStory || '').trim() ? `\n- מה שכבר כתבתי:\n"""${s.myStory.trim()}"""` : ''}
+
+איך לעבוד:
+1. ראיין אותי. שאל שאלה אחת בכל פעם וחכה לתשובה. 5 עד 8 שאלות: איפה זה קרה, מה ראיתי ושמעתי, מי היה שם, מה הרגשתי, מה השתנה בי, ואיך זה הוביל לתחנה הבאה.
+2. שמור על הקול שלי ועל המילים שלי. אל תמציא עובדות, שמות או פרטים שלא אמרתי. אם חסר משהו, תשאל.
+3. כשנסיים, שזור את התשובות לסיפור קריא בגוף ראשון, באורך 120 עד 400 מילים, בעברית פשוטה וחמה, בלי מליצות.
+4. אם עלתה תובנה (מה אני מבין היום מהסיפור הזה), נסח אותה במשפט או שניים, במילים שלי. אם לא עלתה, השאר את השורה ריקה.
+5. בסוף החזר את התוצאה בדיוק בתבנית הזו, בתוך בלוק קוד אחד, כדי שאוכל להעתיק אותה לכלי:
+
+###WUMY###
+כותרת: 
+שנה: 
+מקום: 
+תגיות: 
+סיפור:
+
+תובנה: 
+###סוף###
+
+בשורת התגיות כתוב 3 עד 6 מילים שמתארות במה הסיפור נוגע, מופרדות בפסיקים.
+התחל עכשיו בשאלה הראשונה.`;
+}
+function parseGemini(text) {
+  const m = text.match(/###\s*WUMY\s*###([\s\S]*?)(?:###\s*סוף\s*###|$)/);
+  if (!m) return null;
+  const body = m[1].replace(/```/g, '').trim();
+  const get = k => { const r = body.match(new RegExp('^\\s*' + k + '\\s*:\\s*(.*)$', 'm')); return r ? r[1].trim() : ''; };
+  const story = (body.match(/^\s*סיפור\s*:\s*([\s\S]*?)(?=^\s*תובנה\s*:|$(?![\s\S]))/m) || [])[1] || '';
+  const ins = (body.match(/^\s*תובנה\s*:\s*([\s\S]*)$/m) || [])[1] || '';
+  const year = parseInt(get('שנה')) || null;
+  return { title: get('כותרת'), year, place: get('מקום'), tags: get('תגיות').split(/[,،]/).map(t => t.trim().replace(/^#/, '')).filter(Boolean).slice(0, 12),
+    myStory: story.trim(), insight: ins.trim() };
+}
+function geminiPanel(s, a, onApply) {
+  return {
+    html: `<details class="gem-bridge"><summary>${ic('i-spark')}לכתוב עם גימיני</summary>
+      <ol class="gb-steps">
+        <li><b>מעתיקים את ההנחיה ופותחים את גימיני.</b> גימיני ישמש כמראיין, ישאל שאלות אחת-אחת וישזור את התשובות לסיפור.<br>
+          <button type="button" class="btn btn-soft btn-sm" id="gb-copy">${ic('i-share')}להעתיק הנחיה ולפתוח את גימיני</button></li>
+        <li><b>בסוף השיחה גימיני יחזיר בלוק שמתחיל ב-###WUMY###.</b> מעתיקים אותו (ואפשר גם לשמור כקובץ) ומדביקים כאן:
+          <textarea class="in" id="gb-in" style="min-height:120px;margin-top:8px" placeholder="###WUMY###&#10;כותרת: …&#10;…&#10;###סוף###"></textarea>
+          <button type="button" class="btn btn-main btn-sm" id="gb-apply" style="margin-top:8px">למלא מהבלוק</button></li>
+      </ol></details>`,
+    bind() {
+      $('#gb-copy').onclick = async () => {
+        const txt = geminiPrompt(s, a);
+        try { await navigator.clipboard.writeText(txt); toast('ההנחיה הועתקה. הדבק אותה בגימיני'); } catch { prompt('העתק את ההנחיה:', txt); }
+        window.open('https://gemini.google.com/app', '_blank', 'noopener');
+      };
+      $('#gb-apply').onclick = () => {
+        const r = parseGemini($('#gb-in').value);
+        if (!r || !r.myStory) return toast('לא מצאתי בלוק ###WUMY### עם סיפור. בדוק שהעתקת את כולו');
+        onApply(r);
+      };
+    }
+  };
+}
+
+/* — Station page — */
+function shareText(s, url) {
+  const ex = (s.myStory || '').trim(); const short = ex.length > 320 ? ex.slice(0, 320).replace(/\s+\S*$/, '') + '…' : ex;
+  return `תחנה במסע שלי, בציר "${s.axisTitle}"${s.year ? ` · ${s.year}` : ''}\n\n✦ ${s.title}\n\n${short}${(s.insight || '').trim() ? `\n\n💎 מה הבנתי: ${s.insight.trim()}` : ''}\n\n———\nאת הסיפורים שלי אני כותב ב-WUMY · מפת הצמתים: כלי שבו כל אחד פורש את החיים שלו כצירים של נושאים (אודיו, אוכל, אהבה, חלומות…), ועל כל ציר תחנות. כל פרק הוא הזמנה.\nומה התחנות שלך בציר "${s.axisTitle}"? לקריאת הפרק המלא ולפתיחת ציר משלך:\n${url}`;
+}
+
+async function doShare(s) {
+  const url = `${SITE}#/s/${s.id}`, text = shareText(s, url);
+  if (navigator.share) { try { await navigator.share({ title: s.title, text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); toast('הפוסט הועתק. אפשר להדביק בפייסבוק, בוואטסאפ או באינסטגרם'); } catch { prompt('העתק את הפוסט:', text); }
+}
+function metaLine(s) {
+  return `${s.place ? `<span class="plc">${esc(s.place)}</span>` : ''}${(s.tags || []).map(t => `<span class="tg">#${esc(t)}</span>`).join('')}`;
+}
+function worldAttached(s) {
+  return (s.world || []).length ? `<div class="wa"><div class="story-lbl">ומה קרה אז בעולם</div><ul>${s.world.map(w => `<li><a href="${esc(w.u)}" target="_blank" rel="noopener">${esc(w.t)}</a></li>`).join('')}</ul></div>` : '';
+}
+function renderStation(root, id) {
+  const s = Stations.byId(id);
+  if (!s) { root.innerHTML = `<button class="back" onclick="history.back()">${ic('i-back')}חזרה</button><div class="empty"><p>${S.user && !S.cloudReady ? 'טוען…' : 'התחנה לא נמצאה. אולי היא שמורה בחשבון ואינך מחובר.'}</p></div>`; return; }
+  const a = Axes.byId(s.axisId), p = priv(s.privacy), k = stage(s);
+  const st = Stations.byAxis(s.axisId), i = st.findIndex(x => x.id === s.id), prev = st[i - 1], next = st[i + 1];
+  root.innerHTML = `<button class="back" onclick="location.hash='#/studio/axis/${s.axisId}'">${ic('i-back')}לציר ${esc(a?.title || s.axisTitle)}</button>
+    <article class="sheet" style="--dc:${a?.color || s.axisColor}">
+      <div class="tag"><i></i>${esc(a?.title || s.axisTitle)} · תחנה ${i + 1} מתוך ${st.length}${s.year ? ' · ' + esc(s.year) : ''} · ${ic(p.icon)}${p.name}</div>
+      <h1>${esc(s.title)}</h1><div class="meta">${metaLine(s)}</div>
+      ${k !== 'knot' ? `<div class="story">${esc(s.myStory)}</div>` : `<div class="empty" style="padding:20px 0"><p>הסיפור עוד לא נכתב. מה קרה שם? מה זה עשה בך? איך זה הוביל לתחנה הבאה?</p><a class="btn btn-main" href="#/studio/edit-station/${esc(s.id)}">לכתוב את הסיפור</a></div>`}
+      ${k === 'gem' ? `<div class="insight"><svg viewBox="-9 -11 18 23" aria-hidden="true"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="currentColor"/></svg><div><div class="story-lbl">התובנה</div>${esc(s.insight)}</div></div>` : ''}
+      ${worldAttached(s)}
+      <div class="acts">
+        ${k === 'bead' ? `<a class="btn btn-gem btn-sm" href="#/studio/polish/${esc(s.id)}">${ic('i-gem')}לטש ליהלום</a>` : ''}
+        ${k !== 'knot' ? `<button class="btn btn-main btn-sm" id="share">${ic('i-share')}יצא לפוסט</button>` : ''}
+        ${k !== 'knot' ? `<a class="btn btn-soft btn-sm" href="#/studio/edit-station/${esc(s.id)}">עריכה</a>` : ''}
+        ${k === 'gem' ? `<a class="btn btn-soft btn-sm" href="#/studio/polish/${esc(s.id)}">ליטוש התובנה</a>` : ''}
+        <button class="btn btn-danger btn-sm" id="del">מחיקה</button></div>
+      <details class="world" ${s.year ? '' : ''}><summary>${ic('i-horizon')}חלון לעולם: מה קרה ${s.year ? 'ב-' + esc(s.year) : 'אז'}?</summary><div id="ww"></div></details>
+      <nav class="stnav">${prev ? `<a href="#/studio/station/${esc(prev.id)}">${ic('i-back')}${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a href="#/studio/station/${esc(next.id)}" class="nx">${esc(next.title)}${ic('i-back')}</a>` : ''}</nav>
+    </article>`;
+  const det = root.querySelector('details.world'); let loaded = false;
+  det.addEventListener('toggle', () => { if (det.open && !loaded) { loaded = true; worldWindow($('#ww'), s, true); } });
+  $('#del').onclick = async () => {
+    if (!await confirmDlg('למחוק את התחנה?', `"${s.title}" תימחק לצמיתות, כולל הסיפור והתובנה. אי אפשר לבטל את הפעולה.`, 'מחיקה')) return;
+    try { await Stations.remove(s); toast('התחנה נמחקה'); go('#/studio/axis/' + s.axisId); } catch { toast('המחיקה נכשלה. נסה שוב'); }
+  };
+  const sh = $('#share'); if (sh) sh.onclick = async () => {
+    if (s.privacy !== 'public') {
+      if (!S.user) { toast('כדי לשתף קישור צריך להתחבר ולהפוך את הפרק לפתוח'); return signIn(); }
+      if (!await confirmDlg('להפוך את הפרק לפתוח?', 'כדי שהקישור בפוסט ייפתח לכל מי שיראה אותו, הפרק צריך להיות פתוח. הוא יופיע גם בקיר "פתיחה לעולם" ובתיק העבודות שלך, עם השם שלך.', 'להפוך לפתוח ולשתף')) return;
+      try { const nid = await Stations.save({ ...s, privacy: 'public' }, s); await doShare({ ...s, id: nid, privacy: 'public' }); go('#/studio/station/' + nid); } catch { toast('לא הצלחנו לשמור. נסה שוב'); }
+      return;
+    }
+    doShare(s);
+  };
+}
+function renderPolish(root, id) {
+  const s = Stations.byId(id); if (!s) return renderStation(root, id);
+  const a = Axes.byId(s.axisId);
   root.innerHTML = `<button class="back" onclick="history.back()">${ic('i-back')}חזרה</button>
-    <div class="page-head" style="padding-top:8px"><div><h1>${ex ? 'עריכת צומת' : 'צומת חדש'}</h1></div></div>
+    <div class="page-head" style="padding-top:8px"><div><h1>לטש ליהלום</h1><div class="who">יהלום הוא תובנה, יחד עם הסיפור שהביא אליה.</div></div></div>
     <div class="form">
-      <div class="fsec"><span class="flbl">באיזה תחום?</span><div class="fhint">איפה הרגע הזה יושב בך?</div>
-        <div class="chips" id="f-dom">${DOMAINS.map(d => `<button type="button" class="chip" style="--dc:${d.color};--dcd:${d.deep}" data-v="${d.id}"><i></i>${d.name}</button>`).join('')}</div></div>
-      <div class="fsec"><label class="flbl" for="f-title">שם לרגע</label><div class="fhint">כמה מילים שיזכירו לך אותו. למשל: "הפטיפון של ההורים"</div>
-        <input class="in" id="f-title" maxlength="160" value="${esc(ex?.title || '')}"></div>
-      <div class="fsec"><span class="flbl">מתי זה היה?</span>
-        <div class="chips" id="f-era" style="margin:8px 0 12px">${ERAS.map(e => `<button type="button" class="chip" data-v="${e.id}">${e.name}</button>`).join('')}</div>
-        <input class="in yr" id="f-year" type="number" inputmode="numeric" placeholder="שנה בערך" value="${esc(ex?.year || '')}"></div>
-      <div class="fsec"><label class="flbl" for="f-story">הסיפור שלי</label><div class="fhint">מה קרה, מה הרגשת, ומה זה עשה בך. אין צורך בניסוח מושלם.</div>
-        <textarea class="in" id="f-story" maxlength="15000">${esc(ex?.myStory || '')}</textarea></div>
-      <div class="fsec"><span class="flbl">כמה הרגע הזה חשוב לך?</span><div class="wpick" id="f-w">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-v="${i}" aria-label="${i} מתוך 5"><svg><use href="#i-star"/></svg></button>`).join('')}</div></div>
-      <div class="fsec"><span class="flbl">מי יראה את זה?</span>
+      <div class="recall" style="--dc:${a?.color || s.axisColor}"><div class="story-lbl">${esc(a?.title || s.axisTitle)}${s.year ? ' · ' + esc(s.year) : ''}</div><b>${esc(s.title)}</b><p>${esc(s.myStory)}</p></div>
+      <div class="fsec"><label class="flbl" for="f-ins">מה הבנת מהסיפור הזה?</label><div class="fhint">משפט או שניים. לא חייב להיות חכם, רק אמיתי.</div>
+        <div class="helper"><button type="button" class="lnk" id="pq">${ic('i-spark')}שאלה מנחה</button><button type="button" class="lnk" id="dc">${ic('i-mic')}<span>לספר בקול</span></button></div>
+        <div class="prompt" id="pqt"></div>
+        <textarea class="in" id="f-ins" maxlength="3000" style="min-height:140px">${esc(s.insight || '')}</textarea></div>
+      <div class="form-acts"><button class="btn btn-gem" id="save">${ic('i-gem')}${s.insight ? 'שמירת התובנה' : 'ללטש ליהלום'}</button><button class="btn btn-soft" onclick="history.back()">ביטול</button></div>
+    </div>`;
+  promptHelper($('#pq'), $('#pqt'), PROMPTS.insight); dictate($('#dc'), $('#f-ins'));
+  $('#save').onclick = async () => {
+    const insight = $('#f-ins').value.trim(); if (!insight) { $('#f-ins').focus(); return toast('כתוב את התובנה, אפילו במשפט אחד'); }
+    try { const nid = await Stations.save({ ...s, insight }, s); toast('החרוז לוטש ליהלום'); go('#/studio/station/' + nid); } catch (e) { toast(e.message === 'signin' ? 'צריך להתחבר' : 'השמירה נכשלה. נסה שוב'); }
+  };
+}
+
+/* — Station form — */
+function renderStationForm(root, editId, axisId) {
+  const ex = editId ? Stations.byId(editId) : null;
+  if (editId && !ex) return renderStation(root, editId);
+  const aId = ex?.axisId || axisId, a = Axes.byId(aId);
+  if (!a) return go('#/studio');
+  const F = { privacy: ex?.privacy || 'private', tags: (ex?.tags || []).slice() };
+  const GB = geminiPanel(ex || { axisId: aId, axisTitle: a.title, title: '' }, a, r => {
+    if (r.title) $('#f-title').value = r.title; if (r.year) $('#f-year').value = r.year; if (r.place) $('#f-place').value = r.place;
+    $('#f-story').value = r.myStory; if (r.insight) $('#f-ins').value = r.insight;
+    r.tags.forEach(t => { if (!F.tags.includes(t) && F.tags.length < 12) F.tags.push(t); }); paintTags();
+    root.querySelector('details.gem-bridge').open = false; toast(r.insight ? 'מולא מגימיני, כולל תובנה: החרוז יהיה יהלום' : 'מולא מגימיני. עבור על הטקסט ושמור');
+    $('#f-story').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  root.innerHTML = `<button class="back" onclick="history.back()">${ic('i-back')}חזרה</button>
+    <div class="page-head" style="padding-top:8px"><div><h1>${ex ? 'כתיבת הסיפור' : 'תחנה חדשה'}</h1><div class="who" style="color:${a.color}">בציר: ${esc(a.title)}</div></div></div>
+    <div class="form">
+      <div class="fsec"><label class="flbl" for="f-title">כותרת התחנה</label><input class="in" id="f-title" maxlength="160" value="${esc(ex?.title || '')}" placeholder="למשל: מערכת הסטריאו שחיכתה לי בסלון"></div>
+      <div class="fsec two"><div><label class="flbl" for="f-year">באיזו שנה, בערך?</label><div class="fhint">השנה ממקמת את התחנה על החוט.</div><input class="in yr" id="f-year" type="number" inputmode="numeric" value="${esc(ex?.year || '')}" placeholder="שנה"></div>
+        <div><label class="flbl" for="f-place">איפה?</label><div class="fhint">עיר, מושב או אזור. בלי כתובת.</div><input class="in" id="f-place" maxlength="60" value="${esc(ex?.place || '')}" placeholder="למשל: מושב בשרון"></div></div>
+      <div class="fsec"><label class="flbl" for="f-story">הסיפור</label><div class="fhint">מה קרה, איך זה הרגיש, ואיך זה הוביל לתחנה הבאה. כתוב כמו שהיית מספר לחבר.</div>
+        <div class="helper"><button type="button" class="lnk" id="pq">${ic('i-spark')}שאלה מנחה</button><button type="button" class="lnk" id="dc">${ic('i-mic')}<span>לספר בקול</span></button></div>
+        <div class="prompt" id="pqt"></div>
+        <textarea class="in" id="f-story" maxlength="15000" style="min-height:260px">${esc(ex?.myStory || '')}</textarea>
+        ${GB.html}</div>
+      <input type="hidden" id="f-ins" value="${esc(ex?.insight || '')}">
+      <div class="fsec"><span class="flbl">תגיות</span><div class="fhint">מילים שמתארות במה הסיפור נוגע (רדיו, סבתא, ים). דרכן הסיפור יתחבר לסיפורים של אחרים.</div>
+        <div class="tagbox" id="f-tags"></div><input class="in" id="f-tag" maxlength="24" placeholder="מילה ואז Enter"></div>
+      <div class="fsec"><span class="flbl">מי יראה את הסיפור?</span>
         <div class="privs" id="f-priv">${PRIVACY.map(p => `<button type="button" class="priv" style="--cd:${p.color}" data-v="${p.id}"><b>${ic(p.icon)}${p.name}</b><span>${p.hint}</span></button>`).join('')}</div>
-        <div class="signin-hint" id="f-signhint">כדי לשמור צומת מוגן או פתוח צריך להתחבר. <a href="#" id="f-sign">להתחבר עם גוגל</a></div></div>
-      <div class="fsec"><span class="flbl">זוויות של אחרים</span><div class="fhint">מי עוד היה שם? איך הוא היה מספר את זה? הזווית שלו משלימה את שלך.</div>
-        <div id="f-per"></div><button type="button" class="btn btn-soft btn-sm" id="f-addp">${ic('i-plus')}להוסיף זווית</button></div>
+        <div class="signin-hint" id="f-signhint">כדי לשמור סיפור מוגן או פתוח צריך להתחבר. <a href="#" id="f-sign">להתחבר עם גוגל</a></div></div>
       <div class="form-acts"><button class="btn btn-main" id="f-save">שמירה</button><button class="btn btn-soft" onclick="history.back()">ביטול</button></div>
     </div>`;
-  const pick = (box, key, multi = false) => {
-    const el = $(box);
-    const paint = () => el.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', String(F[key]) === b.dataset.v));
-    el.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; F[key] = key === 'era' && F.era === b.dataset.v ? '' : b.dataset.v; paint(); if (key === 'privacy') hint(); };
-    paint();
-  };
+  promptHelper($('#pq'), $('#pqt'), PROMPTS.story); dictate($('#dc'), $('#f-story'));
+  setTimeout(() => GB.bind());
+  const paintTags = () => { $('#f-tags').innerHTML = F.tags.map((t, i) => `<span class="tg">#${esc(t)}<button type="button" data-rm="${i}" aria-label="הסרה">×</button></span>`).join(''); };
+  $('#f-tags').onclick = e => { const b = e.target.closest('[data-rm]'); if (b) { F.tags.splice(+b.dataset.rm, 1); paintTags(); } };
+  const addTag = () => { const v = $('#f-tag').value.trim().replace(/^#/, ''); if (v && !F.tags.includes(v) && F.tags.length < 12) { F.tags.push(v); paintTags(); } $('#f-tag').value = ''; };
+  $('#f-tag').onkeydown = e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag(); } };
+  $('#f-tag').onblur = addTag; paintTags();
   const hint = () => $('#f-signhint').classList.toggle('on', F.privacy !== 'private' && !S.user);
-  pick('#f-dom', 'domainId'); pick('#f-era', 'era'); pick('#f-priv', 'privacy'); hint();
-  $('#f-sign').onclick = e => { e.preventDefault(); signIn(); };
-  const wbox = $('#f-w');
-  const paintW = () => wbox.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v <= F.weight));
-  wbox.onclick = e => { const b = e.target.closest('button'); if (b) { F.weight = +b.dataset.v; paintW(); } }; paintW();
-  const perBox = $('#f-per');
-  const paintPer = () => {
-    perBox.innerHTML = per.map((p, i) => `<div class="pf"><input class="in" data-pa="${i}" placeholder="שם האדם" value="${esc(p.author)}">
-      <textarea class="in" data-ps="${i}" style="min-height:90px" placeholder="הסיפור כפי שהוא רואה אותו">${esc(p.story)}</textarea>
-      <button type="button" class="btn btn-danger btn-sm" data-rm="${i}">הסרה</button></div>`).join('');
-  };
-  const syncPer = () => perBox.querySelectorAll('[data-pa]').forEach(el => { const i = +el.dataset.pa; per[i].author = el.value; per[i].story = perBox.querySelector(`[data-ps="${i}"]`).value; });
-  perBox.onclick = e => { const r = e.target.closest('[data-rm]'); if (r) { syncPer(); per.splice(+r.dataset.rm, 1); paintPer(); } };
-  $('#f-addp').onclick = () => { syncPer(); per.push({ author: '', story: '' }); paintPer(); perBox.querySelector(`[data-pa="${per.length - 1}"]`).focus(); };
-  paintPer();
+  const paint = () => root.querySelectorAll('#f-priv [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === F.privacy));
+  $('#f-priv').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { F.privacy = b.dataset.v; paint(); hint(); } };
+  paint(); hint(); $('#f-sign').onclick = e => { e.preventDefault(); signIn(); };
   $('#f-save').onclick = async () => {
-    syncPer();
-    const title = $('#f-title').value.trim();
-    if (!F.domainId) return toast('נא לבחור תחום');
-    if (!title) { $('#f-title').focus(); return toast('נא לתת שם לרגע'); }
+    addTag();
+    const title = $('#f-title').value.trim(); if (!title) { $('#f-title').focus(); return toast('נא לתת כותרת לתחנה'); }
     if (F.privacy !== 'private' && !S.user) { hint(); return toast('כדי לשתף צריך להתחבר, או לבחור "אישי"'); }
-    const data = { domainId: F.domainId, title, era: F.era, year: parseInt($('#f-year').value) || null, myStory: $('#f-story').value.trim(),
-      weight: F.weight, privacy: F.privacy, perspectives: per.filter(p => p.story.trim()).map(p => ({ author: p.author.trim(), story: p.story.trim() })) };
     const btn = $('#f-save'); btn.disabled = true; btn.textContent = 'שומר…';
-    try { const id = await Store.save(data, ex); toast(ex ? 'הצומת עודכן' : 'חרוז חדש נוסף לחוט'); go('#/studio/node/' + id); }
-    catch (e) { console.warn(e); btn.disabled = false; btn.textContent = 'שמירה'; toast(e.message === 'signin' ? 'צריך להתחבר כדי לשתף' : 'השמירה נכשלה. בדוק חיבור ונסה שוב'); }
+    try {
+      const id = await Stations.save({ ...(ex || {}), axisId: aId, title, year: parseInt($('#f-year').value) || null, place: $('#f-place').value.trim(),
+        myStory: $('#f-story').value.trim(), insight: $('#f-ins').value.trim(), tags: F.tags, privacy: F.privacy }, ex);
+      toast($('#f-story').value.trim() ? 'החרוז נקשר לחוט' : 'התחנה נשמרה'); go('#/studio/station/' + id);
+    } catch (e) { console.warn(e); btn.disabled = false; btn.textContent = 'שמירה'; toast(e.message === 'signin' ? 'צריך להתחבר כדי לשתף' : 'השמירה נכשלה. בדוק חיבור ונסה שוב'); }
   };
 }
 
-function renderPost(root, id) {
-  const d = dom(id); if (!d) return go('#/studio');
-  const nodes = Store.all().filter(n => n.domainId === id);
-  const L = [`${d.name}${myName() ? ' · ' + myName() : ''}`, ''];
-  const add = n => { L.push(`✦ ${n.title}${n.year ? ' (' + n.year + ')' : ''}`); if (n.myStory) L.push(n.myStory); (n.perspectives || []).forEach(p => L.push(`↔ ${p.author || 'עד אחר'}: ${p.story}`)); L.push(''); };
-  ERAS.forEach(e => { const en = nodes.filter(n => n.era === e.id); if (en.length) { L.push(`· ${e.name}`); en.forEach(add); } });
-  nodes.filter(n => !era(n.era)).forEach(add);
-  L.push('מפת הצמתים · WUMY', 'boazbareket1.github.io/wumy');
-  const text = L.join('\n');
-  root.innerHTML = `<button class="back" onclick="location.hash='#/studio/domain/${id}'">${ic('i-back')}חזרה לתחום ${d.name}</button>
-    <div class="page-head" style="padding-top:8px"><div><h1>פוסט מתוך ${d.name}</h1><div class="who">הטקסט מוכן להדבקה בפייסבוק, באינסטגרם, בוואטסאפ או בכל מקום אחר. כדאי לעבור עליו לפני שמשתפים.</div></div>
-    <button class="btn btn-main" id="cp">${ic('i-share')}העתקה</button></div><div class="post-box">${esc(text)}</div>`;
-  $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(text); toast('הפוסט הועתק'); } catch { toast('סמן את הטקסט והעתק ידנית'); } };
-}
-
-/* ───────── Horizon wall ───────── */
+/* ───────── Horizon: wall + public station page ───────── */
 let wallUnsub = null, wallData = null;
 function renderWall() {
-  const root = $('#wall-root');
+  const root = $('#wall-root'); $('#horizon-intro').style.display = '';
   if (!S.fbOk) { root.innerHTML = `<div class="empty"><p>הקיר לא זמין כרגע.</p></div>`; return; }
   if (!wallUnsub) {
-    root.innerHTML = `<div class="empty"><p>טוען סיפורים…</p></div>`;
-    wallUnsub = onSnapshot(query(collection(db, 'nodes'), where('privacy', '==', 'public'), limit(120)),
-      snap => { wallData = snap.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => (b.clientAt || 0) - (a.clientAt || 0)); paintWall(); },
+    root.innerHTML = `<div class="empty"><p>טוען פרקים…</p></div>`;
+    wallUnsub = onSnapshot(query(collection(db, 'nodes'), where('privacy', '==', 'public'), limit(150)),
+      snap => { wallData = snap.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => ts(b) - ts(a)); if (parse().wing === 'horizon') paintWall(); },
       err => { console.warn(err); root.innerHTML = `<div class="empty"><p>לא הצלחנו לטעון את הקיר. נסה לרענן.</p></div>`; });
   } else paintWall();
 }
+function noteCard(n) {
+  const gem = (n.insight || '').trim();
+  return `<a class="note" href="#/s/${esc(n.id)}" style="--dc:${esc(n.axisColor || dom(n.domainId)?.color || '#94681a')}">
+    <div class="ax">${gem ? '<svg viewBox="-9 -11 18 23" width="11"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="currentColor"/></svg> ' : ''}${esc(n.axisTitle || dom(n.domainId)?.name || '')}${n.year ? ' · ' + esc(n.year) : ''}</div>
+    <div class="t">${esc(n.title)}</div>${n.myStory ? `<div class="x">${esc(n.myStory)}</div>` : ''}
+    ${gem ? `<div class="gi">${esc(n.insight)}</div>` : ''}
+    <div class="by"><span>${esc(n.ownerName || 'משתתף')}</span><span>${n.place ? esc(n.place) : 'לקריאה'}</span></div></a>`;
+}
 function paintWall() {
   const root = $('#wall-root'); if (!wallData) return;
-  if (!wallData.length) { root.innerHTML = `<div class="empty">${emptyArt()}<p>הקיר עוד ריק. אולי הסיפור הראשון יהיה שלך? כתוב צומת בסדנה ובחר "פתוח".</p><a class="btn btn-main" href="#/studio/add">לכתוב צומת</a></div>`; return; }
-  root.innerHTML = `<div class="wall">${wallData.map(n => { const d = dom(n.domainId), e = era(n.era); return `<article class="note" style="--dc:${d?.color || '#94681a'}">
-    <div class="t">${esc(n.title)}</div>${n.myStory ? `<div class="x">${esc(n.myStory)}</div>` : ''}
-    <div class="by"><span>${esc(n.ownerName || 'משתתף')}</span><span>${d?.name || ''}${e ? ' · ' + e.name : ''}</span></div></article>`; }).join('')}</div>`;
+  if (!wallData.length) { root.innerHTML = `<div class="empty">${emptyArt()}<p>הקיר עוד ריק. אולי הפרק הראשון יהיה שלך? כתוב תחנה בסדנה ושתף אותה.</p><a class="btn btn-main" href="#/studio">לסדנה</a></div>`; return; }
+  root.innerHTML = `<div class="wall">${wallData.map(noteCard).join('')}</div>`;
+}
+
+async function renderPublicStation(id) {
+  $('#horizon-intro').style.display = 'none';
+  const root = $('#wall-root');
+  root.innerHTML = `<div class="empty"><p>טוען…</p></div>`;
+  let s = null;
+  try { const snap = await getDoc(doc(db, 'nodes', id)); if (snap.exists()) s = { ...snap.data(), id }; } catch (e) { console.warn(e); }
+  if (!s) { root.innerHTML = `<div class="empty"><p>הפרק לא נמצא, או שהוא לא פתוח לציבור.</p><a class="btn btn-main" href="#/horizon">לקיר הפרקים</a></div>`; return; }
+  const color = s.axisColor || dom(s.domainId)?.color || '#94681a';
+  root.innerHTML = `<a class="back" href="#/horizon">${ic('i-back')}לכל הפרקים</a>
+    <article class="sheet" style="--dc:${esc(color)};margin-top:10px">
+      <div class="tag"><i></i><a href="#/u/${esc(s.ownerId)}">${esc(s.ownerName || 'משתתף')}</a> · הציר "${esc(s.axisTitle || '')}"${s.year ? ' · ' + esc(s.year) : ''}</div>
+      <h1>${esc(s.title)}</h1><div class="meta">${metaLine(s)}</div><div class="story">${esc(s.myStory || '')}</div>
+      ${(s.insight || '').trim() ? `<div class="insight"><svg viewBox="-9 -11 18 23" aria-hidden="true"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="currentColor"/></svg><div><div class="story-lbl">התובנה</div>${esc(s.insight)}</div></div>` : ''}
+      ${worldAttached(s)}
+      <div class="invite"><h3>ומה התחנות שלך בציר "${esc(s.axisTitle || 'הזה')}"?</h3>
+        <p>כל אחד עבר בדרך משלו. ב-WUMY כותבים את החיים כצירים של נושאים, ועל כל ציר תחנות. הפרק של ${esc(s.ownerName || 'המשתתף')} הוא הזמנה לכתוב את שלך.</p>
+        <a class="btn btn-main" href="#/studio/new-axis/${encodeURIComponent(s.axisTitle || '')}">לפתוח ציר "${esc(s.axisTitle || '')}" משלי</a>
+        <a class="btn btn-soft" href="#/u/${esc(s.ownerId)}">עוד צירים של ${esc(s.ownerName || 'המשתתף')}</a>
+        <button class="btn btn-soft" id="sh2">${ic('i-share')}להעביר הלאה</button></div>
+    </article>`;
+  $('#sh2').onclick = () => doShare(s);
+}
+async function renderPortfolio(uid) {
+  $('#horizon-intro').style.display = 'none';
+  const root = $('#wall-root'); root.innerHTML = `<div class="empty"><p>טוען…</p></div>`;
+  let list = [];
+  try {
+    await new Promise((res, rej) => { const un = onSnapshot(query(collection(db, 'nodes'), where('ownerId', '==', uid), where('privacy', '==', 'public')), snap => { list = snap.docs.map(d => ({ ...d.data(), id: d.id })); un(); res(); }, e => { un?.(); rej(e); }); });
+  } catch (e) { console.warn(e); }
+  if (!list.length) { root.innerHTML = `<div class="empty"><p>אין כאן עדיין פרקים פתוחים.</p><a class="btn btn-main" href="#/horizon">לקיר הפרקים</a></div>`; return; }
+  const name = list[0].ownerName || 'משתתף';
+  const groups = {}; list.forEach(n => { (groups[n.axisTitle || 'ללא ציר'] ||= { color: n.axisColor || '#94681a', items: [] }).items.push(n); });
+  Object.values(groups).forEach(g => g.items.sort((a, b) => (a.year || 9999) - (b.year || 9999)));
+  root.innerHTML = `<a class="back" href="#/horizon">${ic('i-back')}לכל הפרקים</a>
+    <div class="page-head" style="padding-top:8px"><div><h1>${esc(name)}</h1><div class="latin">תיק העבודות · ${plural(Object.keys(groups).length, 'ציר', 'צירים')} · ${plural(list.length, 'פרק', 'פרקים')}</div></div></div>
+    ${Object.entries(groups).map(([t, g]) => `<section class="pf-axis" style="--ac:${esc(g.color)}"><h2><span class="sw"></span>${esc(t)}</h2>
+      <div class="pf-row">${g.items.map(noteCard).join('')}</div></section>`).join('')}`;
 }
 
 /* ───────── Boot ───────── */

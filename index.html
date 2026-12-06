@@ -334,6 +334,108 @@ dialog .acts{display:flex;gap:10px;justify-content:flex-start}
 .menu-pop button:hover{background:var(--paper-2)}
 .menu-pop .mm{padding:6px 12px 10px;font-size:13px;color:var(--ink-faint);border-bottom:1px solid var(--line);margin-bottom:4px}
 
+
+/* ── Threads view ── */
+.threads-wrap{max-width:760px;margin:0 auto 10px}
+svg.threads{width:100%;height:auto;display:block;background:radial-gradient(ellipse at 30% 40%,#fdf6e8,#f4e6cc);border-radius:22px;box-shadow:var(--shadow)}
+svg.threads .strand:hover .s-line{stroke-width:2.8;opacity:1}
+svg.threads .bead{cursor:pointer}
+.threads-legend{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;font-size:13.5px;color:var(--ink-soft);margin:12px 0 4px}
+.threads-legend span{display:inline-flex;align-items:center;gap:6px}
+.axis-list{max-width:760px;margin:18px auto 0;border-top:1px solid var(--line)}
+.axis-row{display:flex;align-items:center;gap:12px;padding:14px 4px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);transition:background .15s}
+.axis-row:hover{background:rgba(212,161,60,.07)}
+.axis-row .sw{width:26px;height:4px;border-radius:2px;background:var(--ac);flex:none}
+.axis-row .nm{font-family:var(--display);font-size:20px;flex:1}
+.axis-row .ct{font-size:14px;color:var(--ink-faint)}
+.axis-row svg.ic{width:16px;height:16px;color:var(--ink-faint);transform:scaleX(-1)}
+.birth-q{max-width:760px;margin:16px auto 60px;font-size:14px;color:var(--ink-soft)}
+.sugg{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.sugg .chip{text-decoration:none;color:var(--ink);font-size:14.5px;padding:6px 14px}
+.colors{display:flex;gap:10px;flex-wrap:wrap}
+.colors button{width:34px;height:34px;border-radius:50%;background:var(--c);border:3px solid var(--card);box-shadow:0 0 0 1px var(--line-2);cursor:pointer}
+.colors button.on{box-shadow:0 0 0 2px var(--ink)}
+.quick{max-width:760px;background:var(--card);border-radius:18px;padding:18px;box-shadow:0 8px 22px -14px rgba(90,60,30,.4);margin:6px 0 20px;border:1px solid rgba(212,161,60,.2)}
+.quick-row{display:flex;gap:10px;flex-wrap:wrap}
+.quick-row .in:first-child{flex:1;min-width:200px}
+details.outline{margin-top:12px}
+details.outline summary,details.world summary{cursor:pointer;color:var(--clay-deep);font-size:15px;display:inline-flex;align-items:center;gap:8px}
+ol.line{list-style:none;max-width:760px;position:relative;padding:6px 40px 60px 0}
+ol.line::before{content:'';position:absolute;right:13px;top:10px;bottom:50px;width:2px;background:var(--ac);opacity:.5;border-radius:2px}
+ol.line li{position:relative;padding:4px 0 14px}
+ol.line .mk{position:absolute;right:-34px;top:16px;width:14px;height:14px;border-radius:50%;background:var(--paper);border:2px solid var(--ac);display:grid;place-items:center;color:var(--ac)}
+ol.line li.k-bead .mk{border:0;background:none}
+ol.line .mk .bd{width:15px;height:15px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--ac) 50%);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+ol.line li.k-gem .mk{border:0;background:none;width:20px;height:24px;right:-37px;top:11px}
+ol.line li.k-gem .mk svg{width:18px;height:23px;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--ac) 50%,transparent))}
+ol.line li>a:first-of-type{display:block;text-decoration:none;color:var(--ink);padding:8px 10px;border-radius:12px;transition:background .15s}
+ol.line li>a:first-of-type:hover{background:rgba(212,161,60,.08)}
+ol.line .yr{font-family:var(--latin);font-style:italic;font-size:18px;color:var(--ac);margin-left:10px}
+ol.line b{font-family:var(--display);font-weight:500;font-size:20px}
+ol.line .m{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--ink-faint);margin-top:2px}
+ol.line .m svg{width:14px;height:14px}
+ol.line .x{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;color:var(--ink-soft);margin-top:4px}
+ol.line .ins{display:block;font-family:var(--display);font-size:16.5px;color:var(--ink);margin-top:6px}
+ol.line .write{display:inline-block;margin-right:10px;font-size:14.5px;color:var(--clay-deep)}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 14px}
+.meta{align-items:center}.meta .plc{font-size:14px;color:var(--ink-soft)}
+.tg{display:inline-flex;align-items:center;gap:4px;font-size:13.5px;color:var(--sage-deep);background:rgba(111,138,85,.12);border-radius:999px;padding:2px 10px}
+.tg button{background:none;border:0;cursor:pointer;color:inherit;font-size:15px;line-height:1}
+.tagbox{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.insight{display:flex;gap:14px;align-items:flex-start;background:color-mix(in srgb,var(--dc) 9%,#fffaf0);border-radius:16px;padding:16px 18px;margin:4px 0 20px;font-family:var(--display);font-size:20px;line-height:1.6}
+.insight svg{width:22px;height:28px;color:var(--dc);flex:none;margin-top:4px;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--dc) 45%,transparent))}
+.btn-gem{background:linear-gradient(135deg,#3f8f80,#2c6e62);color:#fff}
+.btn-gem:hover{filter:brightness(1.08)}
+.helper{display:flex;gap:16px;margin-bottom:8px}
+.lnk{background:none;border:0;cursor:pointer;color:var(--clay-deep);font-size:14.5px;display:inline-flex;align-items:center;gap:6px;padding:2px 0}
+.lnk svg.ic{width:17px;height:17px}
+.lnk.rec{color:#c0392b;font-weight:600}
+.prompt{display:none;font-family:var(--display);font-size:18px;color:var(--ink);background:var(--paper-2);border-radius:12px;padding:10px 14px;margin-bottom:10px}
+.prompt.on{display:block;animation:rise .3s ease-out}
+.fsec.two{display:grid;grid-template-columns:auto 1fr;gap:20px}
+@media (max-width:600px){.fsec.two{grid-template-columns:1fr}}
+.recall{border-right:3px solid var(--dc);padding:4px 16px 4px 0;margin:6px 0 10px}
+.recall b{font-family:var(--display);font-size:20px;font-weight:500}
+.recall p{color:var(--ink-soft);font-size:15.5px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+details.world{margin-top:18px;padding-top:14px;border-top:1px dashed var(--line-2)}
+.ww{list-style:none;margin-top:10px}
+.ww li{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.ww li a{color:var(--ink);text-decoration:none}
+.ww li a:hover{text-decoration:underline}
+.ww li.topic a{color:var(--voice)}
+.ww .att{font-size:13px;color:var(--sage-deep);white-space:nowrap}
+.ww-empty,.ww-src{font-size:14px;color:var(--ink-faint);margin-top:8px}
+.wa{margin:6px 0 18px}
+.wa ul{list-style:none}
+.wa li{font-size:15px;padding:4px 0}
+.wa a{color:var(--voice)}
+.stnav{display:flex;justify-content:space-between;gap:12px;margin-top:18px;padding-top:14px;border-top:1px dashed var(--line-2);font-size:14.5px}
+.stnav a{display:inline-flex;align-items:center;gap:6px;color:var(--ink-soft);text-decoration:none;max-width:48%}
+.stnav a.nx svg{transform:scaleX(-1)}
+.invite{margin-top:26px;padding:22px;border-radius:16px;background:var(--paper-2);border:1px solid rgba(212,161,60,.3)}
+.invite h3{font-size:22px;margin-bottom:6px}.invite p{color:var(--ink-soft);margin-bottom:14px}
+.invite .btn{margin:0 0 8px 8px}
+.sheet .tag a{color:inherit}
+.dom-block{padding:16px 0 10px;border-bottom:1px solid var(--line)}
+.dom-block h3{display:flex;align-items:center;gap:10px;font-size:21px;color:var(--dcd)}
+.dom-block .dot{width:11px;height:11px;border-radius:50%;background:var(--dc)}
+.dom-block p{font-size:14.5px;color:var(--ink-soft);margin-bottom:6px}
+.add-in{display:inline-flex;align-items:center;gap:6px;font-size:14.5px;color:var(--dcd);text-decoration:none;padding:6px 0}
+.add-in svg{width:16px;height:16px}
+a.note{display:block;text-decoration:none;color:var(--ink);transition:transform .2s}
+a.note:hover{transform:translateY(-2px)}
+.note .ax{font-size:13px;color:var(--dc);font-weight:600;margin-bottom:4px;display:flex;align-items:center;gap:4px}
+.note .gi{font-family:var(--display);font-size:16px;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line-2)}
+.pf-axis{margin:26px 0}
+.pf-axis h2{display:flex;align-items:center;gap:12px;font-size:26px;margin-bottom:14px}
+.pf-axis .sw{width:30px;height:4px;border-radius:2px;background:var(--ac)}
+.pf-row{columns:3 260px;column-gap:20px}
+
+details.gem-bridge{margin-top:12px;background:linear-gradient(135deg,rgba(91,127,166,.08),rgba(138,104,168,.08));border-radius:14px;padding:12px 16px}
+details.gem-bridge summary{cursor:pointer;color:var(--mind);font-weight:500;display:inline-flex;align-items:center;gap:8px}
+.gb-steps{margin:12px 22px 4px 0;font-size:15px;color:var(--ink-soft)}
+.gb-steps li{margin-bottom:12px}.gb-steps b{color:var(--ink);font-weight:500}
+.gb-steps .btn{margin-top:8px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -354,6 +456,9 @@ dialog .acts{display:flex;gap:10px;justify-content:flex-start}
     <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.3l-5.6 2.9 1.1-6.3L2.9 9.5l6.3-.9z"/></symbol>
     <symbol id="i-g" viewBox="0 0 24 24"><path fill="#4285F4" stroke="none" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8z"/><path fill="#34A853" stroke="none" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.8c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.9A11 11 0 0 0 12 23z"/><path fill="#FBBC05" stroke="none" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7H2.1a11 11 0 0 0 0 10z"/><path fill="#EA4335" stroke="none" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7l3.7 2.9C6.7 7.3 9.1 5.4 12 5.4z"/></symbol>
+    <symbol id="i-gem" viewBox="0 0 24 24"><path d="M6 4h12l3.5 5L12 21 2.5 9z"/><path d="M2.5 9h19M9 4l-2 5 5 12 5-12-2-5"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></symbol>
   </defs>
 </svg>
 
@@ -404,9 +509,9 @@ dialog .acts{display:flex;gap:10px;justify-content:flex-start}
           <defs><linearGradient id="thr" x1="1" x2="0"><stop offset="0" stop-color="#6f8a55"/><stop offset=".5" stop-color="#d4a13c"/><stop offset="1" stop-color="#c0623f"/></linearGradient></defs>
           <path d="M1000 27 C870 6 760 46 620 26 S370 8 250 30 S60 40 0 24" fill="none" stroke="url(#thr)" stroke-width="2.5" stroke-linecap="round"/>
         </svg>
-        <div class="wu" style="--c:#6f8a55;--cd:#4f6a3a"><span class="bead"></span><h3>We</h3><div class="he">אנחנו שעושים יחד</div><p>החוטים שנמתחים בינינו: דפוסים משותפים, רגעים שמהדהדים מאדם לאדם.</p><a class="wing" href="#/web">מרכזיית חיווטים</a></div>
+        <div class="wu" style="--c:#6f8a55;--cd:#4f6a3a"><span class="bead"></span><h3>We</h3><div class="he">אנחנו שעושים יחד</div><p>החיווטים שנמתחים בינינו: סיפורים שמהדהדים מאדם לאדם, ומעברים מסיפור אחד לאחר.</p><a class="wing" href="#/web">מרכזיית חיווטים</a></div>
         <div class="wu" style="--c:#d4a13c;--cd:#94681a"><span class="bead"></span><h3>Us</h3><div class="he">אנחנו ששייכים</div><p>מקום של קהילה, שבו סיפורים נפגשים ואנשים מוצאים זה את זה.</p><a class="wing" href="#/constellation">מפגשים וחיבורים</a></div>
-        <div class="wu" style="--c:#c0623f;--cd:#9a4529"><span class="bead"></span><h3>Me</h3><div class="he">אני</div><p>הסיפור שלי: הצמתים שעיצבו אותי, מהילדות ועד היום. בקצב שלי, ובפרטיות שלי.</p><a class="wing" href="#/studio">סדנת יצירת הסיפור</a></div>
+        <div class="wu" style="--c:#c0623f;--cd:#9a4529"><span class="bead"></span><h3>Me</h3><div class="he">אני</div><p>הסיפור שלי: הצירים והחרוזים שעיצבו אותי, מהילדות ועד היום. בקצב שלי, ובפרטיות שלי.</p><a class="wing" href="#/studio">סדנת יצירת הסיפור</a></div>
         <div class="wu" style="--c:#8a68a8;--cd:#6a4a88"><span class="bead"></span><h3>You</h3><div class="he">אתה, את</div><p>הזווית של מי שהיה שם. מה שאני לומד כשאני מקשיב לחרוזים של מישהו אחר.</p><a class="wing" href="#/horizon">פתיחה לעולם</a></div>
       </div>
     </div>
@@ -415,11 +520,11 @@ dialog .acts{display:flex;gap:10px;justify-content:flex-start}
   <section class="sec sec-alt">
     <div class="wrap">
       <h2>איך זה עובד</h2>
-      <p class="sub">כל רגע משמעותי בחיים הוא צומת. כשמחברים את הצמתים, מתגלה התמונה.</p>
+      <p class="sub">החיים שלך הם כמה סיפורים שרצים במקביל. כשפורסים כל אחד לאורך הזמן, מתגלה התמונה.</p>
       <div class="steps">
-        <div class="step"><div class="n">1</div><h3>בוחרים תחום</h3><p>שישה תחומים על מפת הגוף: מחשבה, לב, קול, מעשה, עומק ומסע. כל אחד מחזיק סוג אחר של רגעים.</p></div>
-        <div class="step"><div class="n">2</div><h3>כותבים צומת</h3><p>רגע שעיצב אותך: מתי קרה, מה קרה, ומה הוא עשה בך. כל צומת נהיה חרוז על החוט של אותו תחום.</p></div>
-        <div class="step"><div class="n">3</div><h3>מזמינים זוויות</h3><p>מי עוד היה שם? הזווית שלו לא סותרת את שלך, היא משלימה אותה. ככה הסיפור נהיה שלם יותר.</p></div>
+        <div class="step"><div class="n">1</div><h3>פותחים ציר נושא</h3><p>נושא שמלווה אותך לאורך החיים ויש לך מה לספר עליו: האודיו שלך, אוכל, אהבה, חלומות, סוסים. כל ציר הוא חוט שיוצא ממך אל העבר.</p></div>
+        <div class="step"><div class="n">2</div><h3>קושרים חרוזים</h3><p>רושמים ראשי פרקים, והכלי קושר אותם לחוט לפי השנים. כל סיפור שנכתב הוא חרוז, וסיפור שהביא לתובנה מלוטש ליהלום.</p></div>
+        <div class="step"><div class="n">3</div><h3>יוצאים לפוסט</h3><p>כל פרק הופך לפוסט ברשתות, עם הזמנה: "ומה התחנות שלך בציר הזה?". ככה החוטים שלנו נפגשים ונשזרים.</p></div>
       </div>
     </div>
   </section>
@@ -427,11 +532,11 @@ dialog .acts{display:flex;gap:10px;justify-content:flex-start}
   <section class="sec">
     <div class="wrap">
       <h2>אתה מחליט מה נשאר אצלך</h2>
-      <p class="sub">לכל צומת יש רמת פרטיות. אפשר לשנות אותה בכל רגע.</p>
+      <p class="sub">לכל סיפור יש רמת פרטיות. אפשר לשנות אותה בכל רגע.</p>
       <div class="priv-levels">
         <div class="pl" style="--cd:#9a4529"><h3><svg class="ic"><use href="#i-lock"/></svg>אישי</h3><p>נשמר רק במכשיר שלך. לא עולה לשום שרת, ואף אחד אחר לא יכול לראות אותו.</p></div>
         <div class="pl" style="--cd:#94681a"><h3><svg class="ic"><use href="#i-circle"/></svg>מוגן</h3><p>נשמר בחשבון שלך ונגיש רק למשתתפים מחוברים באתר. בשביל זה צריך להתחבר עם גוגל.</p></div>
-        <div class="pl" style="--cd:#4f6a3a"><h3><svg class="ic"><use href="#i-open"/></svg>פתוח</h3><p>מופיע ב"פתיחה לעולם", קיר הסיפורים שכל אחד יכול לקרוא. שם יופיע השם שבחרת.</p></div>
+        <div class="pl" style="--cd:#4f6a3a"><h3><svg class="ic"><use href="#i-open"/></svg>פתוח</h3><p>מופיע ב"פתיחה לעולם" ובתיק העבודות שלך, ואפשר לשתף אותו ברשתות. יופיע עם השם שבחרת.</p></div>
       </div>
     </div>
   </section>
@@ -447,9 +552,9 @@ dialog .acts{display:flex;gap:10px;justify-content:flex-start}
       <span class="soon-badge">נפתח בשלב הבא</span>
       <h1>מרכזיית חיווטים</h1>
       <span class="latin">The Weaving Web</span>
-      <p>המקום שבו רואים איך הצמתים שלך מתחברים זה לזה. רגע מהילדות שמושך חוט אל החלטה של היום, ותחום אחד שמזין תחום אחר.</p>
-      <ul><li>מפה חיה של כל החרוזים שלך, בתנועה</li><li>חוטים בין צמתים מתחומים ותקופות שונים</li><li>דפוסים שחוזרים לאורך החיים</li></ul>
-      <a class="btn btn-main" href="#/studio">בינתיים, לכתוב צמתים בסדנה</a>
+      <p>מנוע החיווטים: גלקסיה של חוטים מכל המשתתפים. נכנסים לסיפור אחד ויוצאים במקום אחר לגמרי, כמו בחור תולעת. אהבת סיפור על סוסים? המנוע ישגר אותך לסיפור אחר שעוסק בזה.</p>
+      <ul><li>"יש לי סיפור שמתחבר": קישור סיפור שלך לסיפור של מישהו אחר</li><li>חורי תולעת בסוף כל סיפור, לפי תגיות, מקום ותקופה</li><li>מצב נדידה: פלייליסט של סיפורים שממשיך מעצמו</li></ul>
+      <a class="btn btn-main" href="#/studio">בינתיים, לקשור חרוזים בסדנה</a>
     </div>
     <svg class="art" viewBox="0 0 400 360" aria-hidden="true">
       <g fill="none" stroke-linecap="round" stroke-width="2.2" opacity=".85">
@@ -468,8 +573,8 @@ dialog .acts{display:flex;gap:10px;justify-content:flex-start}
 
 <!-- ═══ HORIZON ═══ -->
 <section class="view" id="v-horizon"><div class="wrap">
-  <div class="page-head"><div><h1>פתיחה לעולם</h1><div class="latin">The Horizon</div></div></div>
-  <p class="sub" style="color:var(--ink-soft);font-size:17px;max-width:60ch;margin-bottom:26px">קיר הסיפורים הפתוחים. צמתים שמשתתפים בחרו לשתף עם כולם. כל סיפור הוא חלון קטן לחיים של מישהו אחר.</p>
+  <div id="horizon-intro"><div class="page-head"><div><h1>פתיחה לעולם</h1><div class="latin">The Horizon</div></div></div>
+  <p class="sub" style="color:var(--ink-soft);font-size:17px;max-width:60ch;margin-bottom:26px">קיר הפרקים הפתוחים. חרוזים ויהלומים שמשתתפים כתבו ובחרו לשתף. כל פרק הוא הזמנה: ומה התחנות שלך בציר הזה?</p></div>
   <div id="wall-root"></div>
 </div></section>
 
@@ -480,7 +585,7 @@ dialog .acts{display:flex;gap:10px;justify-content:flex-start}
       <span class="soon-badge">נפתח בשלב הבא</span>
       <h1>מפגשים וחיבורים</h1>
       <span class="latin">The Constellation</span>
-      <p>כאן תגלה משתתפים שהצמתים שלהם מהדהדים בשלך: אותה פנייה בדרך, אותו פחד, אותה בחירה. ומשם, אפשר להיפגש.</p>
+      <p>כאן תגלה משתתפים עם צירים כמו שלך, ותחנות שמהדהדות בשלך: אותו פטיפון, אותה פנייה בדרך, אותו מקום. ומשם, אפשר להיפגש.</p>
       <ul><li>חרוזים משותפים בינך לבין אחרים</li><li>הזמנה לזווית משלימה מאדם שהיה שם</li><li>קבוצות ומעגלים סביב נושא משותף</li></ul>
       <a class="btn btn-main" href="#/horizon">בינתיים, לקרוא את הקיר</a>
     </div>
