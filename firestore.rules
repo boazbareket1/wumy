@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Public profile: display name + photo. Readable by signed-in participants, writable only by the owner.
+    match /users/{uid} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'photo', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60;
+    }
+
+    // Story nodes. "private" nodes never reach the server (they stay in the browser).
+    match /nodes/{id} {
+      function signedIn() { return request.auth != null; }
+      function isOwner() { return signedIn() && resource.data.ownerId == request.auth.uid; }
+      function valid() {
+        let d = request.resource.data;
+        return d.ownerId == request.auth.uid
+          && d.privacy in ['protected', 'public']
+          && d.domainId in ['mind', 'heart', 'voice', 'hands', 'gut', 'path']
+          && d.title is string && d.title.size() > 0 && d.title.size() <= 200
+          && d.myStory is string && d.myStory.size() <= 20000
+          && d.ownerName is string && d.ownerName.size() <= 60
+          && d.perspectives is list && d.perspectives.size() <= 30;
+      }
+      allow read: if resource.data.privacy == 'public'
+        || (signedIn() && resource.data.privacy == 'protected')
+        || isOwner();
+      allow create: if signedIn() && valid();
+      allow update: if isOwner() && valid();
+      allow delete: if isOwner();
+    }
+  }
+}
