@@ -510,17 +510,28 @@ function renderBody(root, filter) {
 /* — Outline: a list of chapter headlines becomes knots on the thread — */
 function parseOutline(text) {
   const by = getProfile().birthYear;
-  return text.split(/\n+/).map(l => l.replace(/^\s*(?:[-–•*·]|\d{1,2}[.)])\s*/, '').trim()).filter(Boolean).map(l => {
+  // one chapter per line; also split inline numbering like "1. … 2. …"
+  const lines = text.split(/\n+/).flatMap(l => l.split(/\s+(?=\d{1,2}[.)]\s)/));
+  return lines.map(l => l.replace(/^\s*(?:[-–•*·]|\d{1,2}[.)])\s*/, '').trim()).filter(Boolean).map(l => {
     let year = null, m = l.match(/(?:^|\D)((?:19|20)\d{2})(?:\D|$)/);
     if (m) { year = +m[1]; l = l.replace(m[1], ''); }
     else if (by && (m = l.match(/(?:בגיל|גיל)\s*(\d{1,2})/))) { year = by + +m[1]; }
     l = l.replace(/[()\[\]]/g, '').replace(/\s*[-–,:]\s*$/, '').replace(/^\s*[-–,:]\s*/, '').replace(/\s{2,}/g, ' ').trim();
-    return l ? { title: l.slice(0, 160), year } : null;
-  }).filter(Boolean).slice(0, 40);
+    if (!l) return null;
+    // keep every word: a long line becomes a short title + the rest as the start of the story
+    let title = l, rest = '';
+    if (l.length > 90) {
+      const cut = l.slice(0, 90).search(/[.!?:;](?=\s|$)[^.!?:;]*$/);
+      const at = cut > 15 ? cut + 1 : (l.lastIndexOf(' ', 80) > 20 ? l.lastIndexOf(' ', 80) : 80);
+      title = l.slice(0, at).replace(/[.,:;]\s*$/, '').trim(); rest = l.slice(at).trim();
+    }
+    return { title, year, myStory: rest };
+  }).filter(Boolean);
 }
 async function addOutline(axisId, text) {
-  const items = parseOutline(text);
-  for (const it of items) await Stations.save({ axisId, title: it.title, year: it.year, myStory: '', privacy: 'private' }, null);
+  const have = new Set(Stations.byAxis(axisId).map(x => (x.title || '').trim()));
+  const items = parseOutline(text).filter(it => !have.has(it.title));
+  for (const it of items) await Stations.save({ axisId, title: it.title, year: it.year, myStory: it.myStory || '', privacy: 'private' }, null);
   return items.length;
 }
 const OUTLINE_HINT = 'כל שורה היא תחנה. אפשר להוסיף שנה או גיל בכל שורה, למשל:\n1975 הפטיפון של ההורים בסלון\nמערכת הסטריאו שחיכתה אחרי מחנה הקיץ (1979)\nבגיל 12, הרדיו הישן שפירקתי\nהטייפ שחיברתי לרמקול של הרדיו\nהחשמלאים ומערכת ההגברה באירועי המושב';
