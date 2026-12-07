@@ -445,6 +445,13 @@ details.gem-bridge summary{cursor:pointer;color:var(--mind);font-weight:500;disp
 .threads-wrap.dark svg.threads .dust circle{fill:#f4e6c0}
 .threads-wrap.dark svg.threads .time text{fill:#b9b3c9}
 .threads-wrap.dark svg.threads .time path{stroke:#5a5f7a}
+.first-thread{display:grid;grid-template-columns:1fr 1fr;gap:0;max-width:980px;margin:6px auto 60px;border-radius:24px;overflow:hidden;box-shadow:var(--shadow);background:radial-gradient(ellipse at 70% 30%,#1b2340,#0b1020 75%)}
+.ft-art{width:100%;height:auto;display:block}
+.ft-card{background:var(--card);padding:30px 28px;display:flex;flex-direction:column;justify-content:center}
+.ft-card h2{font-size:30px;margin-bottom:8px}.ft-card>p{color:var(--ink-soft);margin-bottom:18px}
+.ft-card .flbl{margin-bottom:6px}
+.ft-more{margin-top:12px;font-size:14px;color:var(--ink-soft);text-align:center}
+@media (max-width:760px){.first-thread{grid-template-columns:1fr}.ft-art{max-height:none}.ft-card{padding:22px 18px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>

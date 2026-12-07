@@ -437,10 +437,36 @@ function renderThreads(root) {
     <div class="axis-list">${axes.map(a => { const st = Stations.byAxis(a.id); const w = st.filter(s => stage(s) !== 'knot').length, g = st.filter(s => stage(s) === 'gem').length;
       return `<a class="axis-row" href="#/studio/axis/${a.id}" style="--ac:${a.color}"><span class="sw"></span><span class="nm">${esc(a.title)}</span><span class="ct">${plural(st.length, 'תחנה', 'תחנות')}${w ? ` · ${plural(w, 'חרוז', 'חרוזים')}` : ''}${g ? ` · ${plural(g, 'יהלום', 'יהלומים')}` : ''}</span>${ic('i-back')}</a>`; }).join('')}</div>
     <p class="birth-q">${profile.birthYear ? `החוטים מתחילים בשנת ${profile.birthYear}. ` : ''}<a href="#" id="by">${profile.birthYear ? 'לשנות' : 'מה שנת הלידה שלך? (כדי למקם תחנות על החוט)'}</a></p>`
-    : `<div class="empty" style="padding-top:20px">${emptyArt()}<p style="max-width:44ch">כל ציר הוא נושא אחד בחיים שלך, ועליו תחנות לפי סדר הזמן. למשל "האודיו שלי": הפטיפון של ההורים, מערכת הסטריאו הראשונה, הרדיו שפירקת…</p>
-      <a class="btn btn-main" href="#/studio/new-axis">לפתוח את הציר הראשון</a>
-      <div class="sugg" style="justify-content:center;margin-top:22px">${SUGGEST.slice(0, 8).map(([t]) => `<a class="chip" href="#/studio/new-axis/${encodeURIComponent(t)}">${esc(t)}</a>`).join('')}</div></div>`);
-  if (!axes.length) return;
+    : `<div class="first-thread">
+      <svg class="ft-art" viewBox="0 0 420 460" aria-hidden="true"><defs><filter id="ft-glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="6"/></filter></defs>
+        <image href="figure-generic.webp" x="150" y="30" width="270" height="400"/>
+        <path id="ft-p" d="M246 80 C190 60 150 120 110 110 S40 70 10 120" fill="none" stroke="#d4a13c" stroke-width="2" stroke-dasharray="4 8"><animate attributeName="stroke-dashoffset" from="0" to="-120" dur="6s" repeatCount="indefinite"/></path>
+        <circle r="7" fill="#d4a13c"><animateMotion dur="7s" repeatCount="indefinite"><mpath href="#ft-p"/></animateMotion></circle>
+        <g transform="translate(246 80)"><circle r="20" fill="#d4a13c" opacity=".45" filter="url(#ft-glow)"><animate attributeName="opacity" values=".25;.7;.25" dur="2.6s" repeatCount="indefinite"/></circle>
+        <path d="M-8 -8 h5 a3.5 3.5 0 1 1 7 0 h4 v5 a3.5 3.5 0 1 1 0 7 v4 h-16 z" fill="#d4a13c" stroke="#fff" stroke-width=".7"/></g></svg>
+      <div class="ft-card"><h2>החוט הראשון שלך</h2>
+        <p>כל אדם הוא פאזל של ההיסטוריה שלו, ומכל חלק נמשך חוט של חוויות אל העבר. מספיק נושא אחד ותחנה אחת כדי להתחיל.</p>
+        <label class="flbl" for="ft-axis">על מה החוט?</label>
+        <input class="in" id="ft-axis" maxlength="60" placeholder="למשל: האודיו שלי">
+        <div class="sugg">${SUGGEST.slice(0, 8).map(([t, d]) => `<button type="button" class="chip" data-t="${esc(t)}" data-d="${d}">${esc(t)}</button>`).join('')}</div>
+        <label class="flbl" for="ft-st" style="margin-top:16px">התחנה הראשונה</label>
+        <div class="quick-row"><input class="in" id="ft-st" maxlength="160" placeholder="למשל: הפטיפון של ההורים בסלון"><input class="in yr" id="ft-yr" type="number" inputmode="numeric" placeholder="שנה"></div>
+        <button class="btn btn-main btn-full" id="ft-go" style="margin-top:16px">למתוח את החוט הראשון</button>
+        <a class="ft-more" href="#/studio/new-axis">או לפתוח ציר עם רשימה של ראשי פרקים</a></div></div>`);
+  if (!axes.length) {
+    let dom0 = '';
+    root.querySelector('.ft-card .sugg').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { $('#ft-axis').value = b.dataset.t; dom0 = b.dataset.d; $('#ft-st').focus(); } };
+    $('#ft-go').onclick = async () => {
+      const t = $('#ft-axis').value.trim(); if (!t) { $('#ft-axis').focus(); return toast('על מה החוט? כתוב נושא או בחר הצעה'); }
+      const st = $('#ft-st').value.trim(); if (!st) { $('#ft-st').focus(); return toast('כתוב את התחנה הראשונה, אפילו במילים ספורות'); }
+      const aid = await Axes.save({ title: t, color: THREAD_COLORS[0], domainId: dom0 });
+      const sid = await Stations.save({ axisId: aid, title: st, year: parseInt($('#ft-yr').value) || null, myStory: '', privacy: 'private' }, null);
+      setProfile({ figure: getProfile().figure || 'generic' });
+      toast('החוט הראשון נמתח'); rerender(); window.scrollTo(0, 0);
+    };
+    return;
+  }
+
   root.querySelectorAll('[data-fig]').forEach(b => b.onclick = () => { setProfile({ figure: b.dataset.fig }); rerender(); });
   $('#by').onclick = e => { e.preventDefault(); const v = parseInt(prompt('שנת לידה (למשל 1968)', profile.birthYear || '')); if (v > 1900 && v <= THIS_YEAR) { setProfile({ birthYear: v }); rerender(); } };
   const svg = $('#threads');
