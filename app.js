@@ -338,7 +338,8 @@ function renderStudio(rest) {
 
 /* — Threads view: strands flowing from the head (facing the future) back toward the past — */
 const FIGURES = {
-  generic: { name: 'דמות כללית', src: 'figure-generic.webp', x: 150, y: 30, w: 270, h: 400, roots: [[212, 95], [186, 180], [178, 260]], dark: true },
+  generic: { name: 'דמות כללית', src: 'figure-generic.webp', x: 150, y: 30, w: 270, h: 400, roots: [[212, 95], [186, 180], [178, 260]], dark: true,
+    pieces: [[246, 80], [203, 226], [292, 252], [274, 140], [218, 320], [305, 344], [232, 180], [262, 290]] },
   woman:   { name: 'אישה', src: 'figure-woman.webp', x: 185, y: 40, w: 235, h: 340, roots: [[296, 92], [276, 170], [264, 222]] },
   man:     { name: 'גבר', src: 'figure.webp', x: 150, y: 64, w: 270, h: 305, roots: [[226, 112], [190, 168], [180, 214]] }
 };
@@ -348,7 +349,7 @@ function strandPath(i, n, phase, off = 0) {
   // roots run from the back of the head down the back; threads trail behind (to the left), toward the past
   const f = n > 1 ? i / (n - 1) : .35;
   const lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-  const R = CURFIG.roots; let [x0, y0] = f < .5 ? lerp(R[0], R[1], f / .5) : lerp(R[1], R[2], (f - .5) / .5);
+  const R = CURFIG.roots; let [x0, y0] = CURFIG.pieces ? CURFIG.pieces[i % CURFIG.pieces.length] : (f < .5 ? lerp(R[0], R[1], f / .5) : lerp(R[1], R[2], (f - .5) / .5));
   y0 += off * 2; x0 -= Math.abs(off) * 2;
   const yEnd = 40 + (n > 1 ? i * (370 / (n - 1)) : 180) + off * 7;
   const x1 = 8, pts = [], curl = i % 3 === 1;
@@ -449,14 +450,15 @@ function renderThreads(root) {
   const span = Math.max(5, THIS_YEAR - minYear);
   const grads = [...new Set(axes.map(a => a.color))].map(c => `<radialGradient id="th-bead-${c.slice(1)}" cx="35%" cy="30%"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".8"/></radialGradient>`).join('');
   svg.innerHTML = `<defs><filter id="th-ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter>
-    <radialGradient id="th-skin" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fbf0dc"/><stop offset="1" stop-color="#ead5ae"/></radialGradient>${grads}</defs>
+    <filter id="th-glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="5"/></filter><radialGradient id="th-skin" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fbf0dc"/><stop offset="1" stop-color="#ead5ae"/></radialGradient>${grads}</defs>
     <g class="time" font-family="Noto Sans Hebrew" font-size="11" fill="#9a8471" style="direction:ltr"><text x="250" y="452" text-anchor="middle">היום</text><text x="10" y="452" text-anchor="start">${minYear}</text>
     <path d="M250 440 H10" stroke="#c9b597" stroke-dasharray="2 4"/><path d="M16 436 l-6 4 6 4" stroke="#c9b597" fill="none"/></g>
     <g class="dust" fill="#d4a13c">${Array.from({ length: 26 }, (_, k) => `<circle cx="${(10 + (k * 97) % 200).toFixed(0)}" cy="${(30 + (k * 151) % 390).toFixed(0)}" r="${(0.6 + (k % 3) * .5).toFixed(1)}" opacity="${(.25 + (k % 4) * .12).toFixed(2)}"/>`).join('')}</g>
     ${figSvg(CURFIG)}<g id="strands"></g>`;
   const g = $('#strands');
   g.innerHTML = axes.map((a, i) => { const st = Stations.byAxis(a.id);
-    return `<g class="strand" data-a="${a.id}" style="cursor:pointer"><path class="s-hit" d="" stroke="transparent" stroke-width="16" fill="none"/>
+    const pc = CURFIG.pieces ? CURFIG.pieces[i % CURFIG.pieces.length] : null;
+    return `<g class="strand" data-a="${a.id}" style="cursor:pointer">${pc ? `<g class="piece" transform="translate(${pc[0]} ${pc[1]})"><circle r="17" fill="${a.color}" opacity=".35" filter="url(#th-glow)"/><path d="M-7 -7 h4 a3 3 0 1 1 6 0 h4 v4 a3 3 0 1 1 0 6 v4 h-14 z" fill="${a.color}" opacity=".85" stroke="#fff" stroke-width=".6"/></g>` : ''}<path class="s-hit" d="" stroke="transparent" stroke-width="16" fill="none"/>
       <path class="s-line" d="" stroke="${a.color}" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".85"/>
       <path class="s-f1" d="" stroke="${a.color}" stroke-width=".7" fill="none" opacity=".5"/><path class="s-f2" d="" stroke="${a.color}" stroke-width=".55" fill="none" opacity=".35"/>
       ${st.map(s => `<g class="bead" data-s="${s.id}" data-y="${s.year || ''}"><title>${esc(s.title)}${s.year ? ' · ' + s.year : ''}</title>${beadSvg(s, a.color)}</g>`).join('')}
