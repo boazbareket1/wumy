@@ -156,7 +156,8 @@ const Stations = {
     const ax = Axes.byId(data.axisId);
     const rec = { axisId: data.axisId, axisTitle: ax?.title || '', axisColor: ax?.color || '', domainId: ax?.domainId || '',
       title: data.title, year: data.year ?? null, myStory: data.myStory || '', insight: data.insight || '', tags: (data.tags || []).slice(0, 12), place: data.place || '',
-      world: (data.world || []).slice(0, 5).map(w => ({ t: String(w.t || ''), u: String(w.u || '') })), privacy: data.privacy, clientAt, updAt: now };
+      world: (data.world || []).slice(0, 5).map(w => ({ t: String(w.t || ''), u: String(w.u || '') })),
+      sourceUrl: /^https:\/\//.test(data.sourceUrl || '') ? String(data.sourceUrl).slice(0, 500) : '', privacy: data.privacy, clientAt, updAt: now };
     if (target === 'local') {
       const arr = ls.get(NK, []); const id = existing?.src === 'local' ? existing.id : 'l_' + rid();
       const i = arr.findIndex(n => n.id === id); const r = { ...rec, id, createdAt: clientAt };
@@ -586,6 +587,27 @@ function renderAxisForm(root, editId) {
   };
 }
 
+
+/* — Bring in a post written elsewhere (Facebook, Instagram, blog…) — */
+function sourceName(u) {
+  try { const h = new URL(u).hostname.replace(/^www\.|^m\./, ''); return /facebook|fb\./.test(h) ? 'פייסבוק' : /instagram/.test(h) ? 'אינסטגרם' : /linkedin/.test(h) ? 'לינקדאין' : /x\.com|twitter/.test(h) ? 'X' : h; } catch { return ''; }
+}
+function sourceLink(s) {
+  return s.sourceUrl ? `<a class="src-link" href="${esc(s.sourceUrl)}" target="_blank" rel="noopener">${ic('i-share')}פורסם במקור ב${esc(sourceName(s.sourceUrl))}</a>` : '';
+}
+function splitPost(text) {
+  const t = text.trim(); const first = t.split(/\n/)[0].trim();
+  let title = first, rest = t.slice(first.length).trim();
+  const se = first.search(/[.!?](?=\s)/);
+  if (se > 8 && se < 90) { title = first.slice(0, se).trim(); rest = (first.slice(se + 1).trim() + '\n' + rest).trim(); }
+  else if (first.length > 90) {
+    const cut = first.slice(0, 90).search(/[.!?:;](?=\s|$)[^.!?:;]*$/);
+    const at = cut > 15 ? cut + 1 : (first.lastIndexOf(' ', 80) > 20 ? first.lastIndexOf(' ', 80) : 80);
+    title = first.slice(0, at).replace(/[.,:;]\s*$/, '').trim(); rest = (first.slice(at).trim() + '\n' + rest).trim();
+  }
+  return { title, myStory: rest || t };
+}
+
 /* — Axis timeline — */
 function renderAxis(root, id) {
   const a = Axes.byId(id);
@@ -600,7 +622,12 @@ function renderAxis(root, id) {
       <div class="quick-row"><input class="in" id="q-title" maxlength="160" placeholder="למשל: הפטיפון של ההורים בסלון"><input class="in yr" id="q-year" type="number" inputmode="numeric" placeholder="שנה"><button class="btn btn-main" type="submit">${ic('i-plus')}לקשור</button></div>
       <details class="outline"><summary>או לכתוב רשימה של ראשי פרקים</summary>
         <textarea class="in" id="q-outline" style="min-height:150px;margin-top:10px" placeholder="${esc(OUTLINE_HINT)}"></textarea>
-        <button class="btn btn-main btn-sm" type="button" id="q-ol" style="margin-top:10px">למתוח את החוט</button></details></form>
+        <button class="btn btn-main btn-sm" type="button" id="q-ol" style="margin-top:10px">למתוח את החוט</button></details>
+      <details class="outline"><summary>או להביא פוסט שכבר כתבתי (פייסבוק, אינסטגרם…)</summary>
+        <div class="fhint" style="margin-top:10px">פתח את הפוסט, העתק את הטקסט שלו והדבק כאן. אפשר להוסיף גם את הקישור, והתחנה תציין שהסיפור פורסם שם במקור.</div>
+        <input class="in" id="p-url" type="url" inputmode="url" placeholder="קישור לפוסט (לא חובה)" style="margin-bottom:8px">
+        <textarea class="in" id="p-text" style="min-height:150px" placeholder="הטקסט של הפוסט"></textarea>
+        <div class="quick-row" style="margin-top:8px"><input class="in yr" id="p-year" type="number" inputmode="numeric" placeholder="שנה"><button class="btn btn-main btn-sm" type="button" id="p-go">להפוך לחרוז על החוט</button></div></details></form>
     ${st.length ? `<ol class="line" style="--ac:${a.color}">${st.map(s => { const k = stage(s), p = priv(s.privacy);
       return `<li class="k-${k}"><span class="mk">${mk(k)}</span>
         <a href="#/studio/station/${esc(s.id)}"><span class="yr">${s.year || '?'}</span><b>${esc(s.title)}</b>
@@ -616,6 +643,12 @@ function renderAxis(root, id) {
   $('#q-ol').onclick = async () => {
     const t = $('#q-outline').value.trim(); if (!t) { $('#q-outline').focus(); return toast('כתוב רשימה, שורה לכל תחנה'); }
     const n = await addOutline(id, t); toast(`${plural(n, 'תחנה נקשרה', 'תחנות נקשרו')} לחוט`); rerender();
+  };
+  $('#p-go').onclick = async () => {
+    const t = $('#p-text').value.trim(); if (!t) { $('#p-text').focus(); return toast('הדבק את הטקסט של הפוסט'); }
+    const u = $('#p-url').value.trim(); const sp = splitPost(t);
+    const nid = await Stations.save({ axisId: id, ...sp, year: parseInt($('#p-year').value) || null, sourceUrl: u, privacy: 'private' }, null);
+    toast('הפוסט נקשר לחוט כחרוז'); go('#/studio/station/' + nid);
   };
 }
 
@@ -711,7 +744,7 @@ function renderStation(root, id) {
   root.innerHTML = `<button class="back" onclick="location.hash='#/studio/axis/${s.axisId}'">${ic('i-back')}לציר ${esc(a?.title || s.axisTitle)}</button>
     <article class="sheet" style="--dc:${a?.color || s.axisColor}">
       <div class="tag"><i></i>${esc(a?.title || s.axisTitle)} · תחנה ${i + 1} מתוך ${st.length}${s.year ? ' · ' + esc(s.year) : ''} · ${ic(p.icon)}${p.name}</div>
-      <h1>${esc(s.title)}</h1><div class="meta">${metaLine(s)}</div>
+      <h1>${esc(s.title)}</h1><div class="meta">${metaLine(s)}${sourceLink(s)}</div>
       ${k !== 'knot' ? `<div class="story">${esc(s.myStory)}</div>` : `<div class="empty" style="padding:20px 0"><p>הסיפור עוד לא נכתב. מה קרה שם? מה זה עשה בך? איך זה הוביל לתחנה הבאה?</p><a class="btn btn-main" href="#/studio/edit-station/${esc(s.id)}">לכתוב את הסיפור</a></div>`}
       ${k === 'gem' ? `<div class="insight"><svg viewBox="-9 -11 18 23" aria-hidden="true"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="currentColor"/></svg><div><div class="story-lbl">התובנה</div>${esc(s.insight)}</div></div>` : ''}
       ${worldAttached(s)}
@@ -780,6 +813,8 @@ function renderStationForm(root, editId, axisId) {
       <div class="fsec"><label class="flbl" for="f-title">כותרת התחנה</label><input class="in" id="f-title" maxlength="160" value="${esc(ex?.title || '')}" placeholder="למשל: מערכת הסטריאו שחיכתה לי בסלון"></div>
       <div class="fsec two"><div><label class="flbl" for="f-year">באיזו שנה, בערך?</label><div class="fhint">השנה ממקמת את התחנה על החוט.</div><input class="in yr" id="f-year" type="number" inputmode="numeric" value="${esc(ex?.year || '')}" placeholder="שנה"></div>
         <div><label class="flbl" for="f-place">איפה?</label><div class="fhint">עיר, מושב או אזור. בלי כתובת.</div><input class="in" id="f-place" maxlength="60" value="${esc(ex?.place || '')}" placeholder="למשל: מושב בשרון"></div></div>
+      <div class="fsec"><label class="flbl" for="f-src">פורסם במקור ברשת?</label><div class="fhint">אם הסיפור כבר פורסם כפוסט (פייסבוק, אינסטגרם), הדבק כאן את הקישור. לא חובה.</div>
+        <input class="in" id="f-src" type="url" inputmode="url" value="${esc(ex?.sourceUrl || '')}" placeholder="https://www.facebook.com/..."></div>
       <div class="fsec"><label class="flbl" for="f-story">הסיפור</label><div class="fhint">מה קרה, איך זה הרגיש, ואיך זה הוביל לתחנה הבאה. כתוב כמו שהיית מספר לחבר.</div>
         <div class="helper"><button type="button" class="lnk" id="pq">${ic('i-spark')}שאלה מנחה</button><button type="button" class="lnk" id="dc">${ic('i-mic')}<span>לספר בקול</span></button></div>
         <div class="prompt" id="pqt"></div>
@@ -811,7 +846,7 @@ function renderStationForm(root, editId, axisId) {
     const btn = $('#f-save'); btn.disabled = true; btn.textContent = 'שומר…';
     try {
       const id = await Stations.save({ ...(ex || {}), axisId: aId, title, year: parseInt($('#f-year').value) || null, place: $('#f-place').value.trim(),
-        myStory: $('#f-story').value.trim(), insight: $('#f-ins').value.trim(), tags: F.tags, privacy: F.privacy }, ex);
+        myStory: $('#f-story').value.trim(), insight: $('#f-ins').value.trim(), tags: F.tags, sourceUrl: $('#f-src').value.trim(), privacy: F.privacy }, ex);
       toast($('#f-story').value.trim() ? 'החרוז נקשר לחוט' : 'התחנה נשמרה'); go('#/studio/station/' + id);
     } catch (e) { console.warn(e); btn.disabled = false; btn.textContent = 'שמירה'; toast(e.message === 'signin' ? 'צריך להתחבר כדי לשתף' : 'השמירה נכשלה. בדוק חיבור ונסה שוב'); }
   };
@@ -854,7 +889,7 @@ async function renderPublicStation(id) {
   root.innerHTML = `<a class="back" href="#/horizon">${ic('i-back')}לכל הפרקים</a>
     <article class="sheet" style="--dc:${esc(color)};margin-top:10px">
       <div class="tag"><i></i><a href="#/u/${esc(s.ownerId)}">${esc(s.ownerName || 'משתתף')}</a> · הציר "${esc(s.axisTitle || '')}"${s.year ? ' · ' + esc(s.year) : ''}</div>
-      <h1>${esc(s.title)}</h1><div class="meta">${metaLine(s)}</div><div class="story">${esc(s.myStory || '')}</div>
+      <h1>${esc(s.title)}</h1><div class="meta">${metaLine(s)}${sourceLink(s)}</div><div class="story">${esc(s.myStory || '')}</div>
       ${(s.insight || '').trim() ? `<div class="insight"><svg viewBox="-9 -11 18 23" aria-hidden="true"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="currentColor"/></svg><div><div class="story-lbl">התובנה</div>${esc(s.insight)}</div></div>` : ''}
       ${worldAttached(s)}
       <div class="invite"><h3>ומה התחנות שלך בציר "${esc(s.axisTitle || 'הזה')}"?</h3>
