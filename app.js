@@ -337,25 +337,21 @@ function renderStudio(rest) {
 }
 
 /* — Threads view: strands flowing from the head (facing the future) back toward the past — */
-const HEAD = `<g class="figure" filter="url(#th-ink)" transform="translate(6 34)" stroke="#6e5034" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
-  <path d="M114 108 C126 110 132 120 134 132 C138 152 142 172 146 192 C147 199 141 203 138 197 C133 178 127 158 121 140 C117 129 113 119 114 108Z" fill="#e2c799"/>
-  <path d="M100 40 C112 42 118 54 116 66 C115 74 112 80 108 84 L110 96 C122 100 130 106 132 118 C134 140 132 165 128 190 C127 200 130 210 131 220 C134 236 136 252 138 268 C142 290 150 312 156 336 L162 349 C168 352 168 358 160 359 L148 358 C146 350 144 340 140 330 C134 312 128 294 120 276 L116 270 C110 290 98 312 88 334 L84 348 C80 354 76 356 68 356 L52 356 C45 356 45 349 52 347 C60 344 66 338 70 330 C78 306 86 284 92 262 C94 246 94 232 92 220 C90 200 88 180 86 160 C84 140 84 124 88 112 C90 104 94 100 98 97 L98 88 C92 88 86 86 83 82 C80 80 78 76 79 72 L75 70 L76 66 L71 62 C72 57 74 53 76 50 C80 43 90 39 100 40Z" fill="url(#th-skin)"/>
-  <path d="M120 276 C124 290 128 300 132 310" fill="none" opacity=".5" stroke-width="1"/>
-  <path d="M104 108 C96 112 92 122 90 134 C86 154 80 172 74 190 C72 197 78 201 81 196 C89 178 96 158 102 140 C106 128 108 118 104 108Z" fill="url(#th-skin)"/>
-  <g fill="none" stroke-width=".9" opacity=".55"><path d="M80 58 c2-1 5-1 7 0"/><path d="M100 58 c3 2 3 6 1 9"/></g>
-</g>`;
+const HEAD = `<image href="figure.webp" x="150" y="64" width="270" height="305" preserveAspectRatio="xMidYMid meet" aria-hidden="true"/>`;
 function strandPath(i, n, phase, off = 0) {
-  // roots run along the back: from the back of the head down to the waist
-  const y0 = 106 + (n > 1 ? i * (116 / (n - 1)) : 58) + off * 2;
-  const x0 = 122 + (y0 - 106) / 116 * 14 + Math.sin(((y0 - 106) / 116) * Math.PI) * 5;
-  const yEnd = 50 + (n > 1 ? i * (330 / (n - 1)) : 160) + off * 7;
-  const x1 = 414, pts = [], curl = i % 3 === 1;
+  // roots run from the back of the head down the back; threads trail behind (to the left), toward the past
+  const f = n > 1 ? i / (n - 1) : .35;
+  const lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  let [x0, y0] = f < .5 ? lerp([226, 112], [190, 168], f / .5) : lerp([190, 168], [180, 214], (f - .5) / .5);
+  y0 += off * 2; x0 -= Math.abs(off) * 2;
+  const yEnd = 40 + (n > 1 ? i * (370 / (n - 1)) : 180) + off * 7;
+  const x1 = 8, pts = [], curl = i % 3 === 1;
   for (let k = 0; k <= 44; k++) {
     const t = k / 44, x = x0 + (x1 - x0) * t;
     const amp = 3 + 20 * t;
     let y = y0 + (yEnd - y0) * (1 - Math.pow(1 - t, 1.7)) + Math.sin(t * 6.5 + i * 1.7 + phase + off * .9) * amp * (0.35 + 0.65 * t);
     let xx = x;
-    if (curl && t > .84) { const u = (t - .84) / .16 * Math.PI * 1.7; xx -= Math.sin(u) * 9; y += (1 - Math.cos(u)) * 6; }
+    if (curl && t > .84) { const u = (t - .84) / .16 * Math.PI * 1.7; xx += Math.sin(u) * 9; y += (1 - Math.cos(u)) * 6; }
     pts.push([xx, Math.max(16, Math.min(426, y))]);
   }
   let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
@@ -427,7 +423,7 @@ function renderThreads(root) {
   root.innerHTML = studioHead('threads') + (axes.length ? `
     <div class="threads-wrap">
       <svg class="threads" id="threads" viewBox="0 0 420 460" aria-label="החוטים שלי: צירי הנושא נמשכים מהגוף לאחור, אל העבר"></svg>
-      <div class="threads-legend"><span><svg viewBox="-6 -6 12 12" width="11"><circle r="4" fill="none" stroke="#94681a" stroke-width="1.4"/></svg>קשר: תחנה שמחכה לסיפור</span><span><svg viewBox="-7 -7 14 14" width="12"><circle r="6" fill="#d4a13c"/></svg>חרוז: סיפור</span><span><svg viewBox="-9 -11 18 23" width="13"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="#c0623f"/></svg>יהלום: תובנה והסיפור שהביא אליה</span><span>ליד הגוף: היום. בקצה החוט: הילדות</span></div>
+      <div class="threads-legend"><span><svg viewBox="-6 -6 12 12" width="11"><circle r="4" fill="none" stroke="#94681a" stroke-width="1.4"/></svg>קשר: תחנה שמחכה לסיפור</span><span><svg viewBox="-7 -7 14 14" width="12"><circle r="6" fill="#d4a13c"/></svg>חרוז: סיפור</span><span><svg viewBox="-9 -11 18 23" width="13"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="#c0623f"/></svg>יהלום: תובנה והסיפור שהביא אליה</span><span>ליד הדמות: היום. בקצה החוט: הילדות</span></div>
     </div>
     <div class="axis-list">${axes.map(a => { const st = Stations.byAxis(a.id); const w = st.filter(s => stage(s) !== 'knot').length, g = st.filter(s => stage(s) === 'gem').length;
       return `<a class="axis-row" href="#/studio/axis/${a.id}" style="--ac:${a.color}"><span class="sw"></span><span class="nm">${esc(a.title)}</span><span class="ct">${plural(st.length, 'תחנה', 'תחנות')}${w ? ` · ${plural(w, 'חרוז', 'חרוזים')}` : ''}${g ? ` · ${plural(g, 'יהלום', 'יהלומים')}` : ''}</span>${ic('i-back')}</a>`; }).join('')}</div>
@@ -445,10 +441,10 @@ function renderThreads(root) {
   const grads = [...new Set(axes.map(a => a.color))].map(c => `<radialGradient id="th-bead-${c.slice(1)}" cx="35%" cy="30%"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".8"/></radialGradient>`).join('');
   svg.innerHTML = `<defs><filter id="th-ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter>
     <radialGradient id="th-skin" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fbf0dc"/><stop offset="1" stop-color="#ead5ae"/></radialGradient>${grads}</defs>
-    <g class="time" font-family="Noto Sans Hebrew" font-size="11" fill="#9a8471" style="direction:ltr"><text x="160" y="452" text-anchor="middle">היום</text><text x="410" y="452" text-anchor="end">${minYear}</text>
-    <path d="M150 440 H410" stroke="#c9b597" stroke-dasharray="2 4"/><path d="M404 436 l6 4 -6 4" stroke="#c9b597" fill="none"/></g>
-    <g class="dust" fill="#d4a13c">${Array.from({ length: 26 }, (_, k) => `<circle cx="${(170 + (k * 97) % 240).toFixed(0)}" cy="${(30 + (k * 151) % 390).toFixed(0)}" r="${(0.6 + (k % 3) * .5).toFixed(1)}" opacity="${(.25 + (k % 4) * .12).toFixed(2)}"/>`).join('')}</g>
-    <g id="strands"></g>${HEAD}`;
+    <g class="time" font-family="Noto Sans Hebrew" font-size="11" fill="#9a8471" style="direction:ltr"><text x="250" y="452" text-anchor="middle">היום</text><text x="10" y="452" text-anchor="start">${minYear}</text>
+    <path d="M250 440 H10" stroke="#c9b597" stroke-dasharray="2 4"/><path d="M16 436 l-6 4 6 4" stroke="#c9b597" fill="none"/></g>
+    <g class="dust" fill="#d4a13c">${Array.from({ length: 26 }, (_, k) => `<circle cx="${(10 + (k * 97) % 200).toFixed(0)}" cy="${(30 + (k * 151) % 390).toFixed(0)}" r="${(0.6 + (k % 3) * .5).toFixed(1)}" opacity="${(.25 + (k % 4) * .12).toFixed(2)}"/>`).join('')}</g>
+    ${HEAD}<g id="strands"></g>`;
   const g = $('#strands');
   g.innerHTML = axes.map((a, i) => { const st = Stations.byAxis(a.id);
     return `<g class="strand" data-a="${a.id}" style="cursor:pointer"><path class="s-hit" d="" stroke="transparent" stroke-width="16" fill="none"/>
