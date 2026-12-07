@@ -304,7 +304,7 @@ const ZONES = {
 function studioHead(sub) {
   const nm = myName(), na = Axes.all().length, ns = Stations.all().length;
   return `<div class="page-head"><div><h1>סדנת יצירת הסיפור</h1><div class="latin">The Story Studio</div>
-    ${nm ? `<div class="who">${esc(nm)} · ${plural(na, 'ציר', 'צירים')} · ${plural(ns, 'תחנה', 'תחנות')}</div>` : ''}</div>
+    ${nm ? `<div class="who">${esc(nm)} · ${plural(na, 'ציר', 'צירים')} · ${plural(ns, 'תחנה', 'תחנות')}${S.user ? ` · <a href="#/u/${esc(S.user.uid)}">תיק העבודות הפתוח שלי</a>` : ''}</div>` : ''}</div>
     <a class="btn btn-main" href="#/studio/new-axis">${ic('i-plus')}ציר נושא חדש</a></div>
     <div class="subtabs"><button class="${sub === 'threads' ? 'on' : ''}" onclick="location.hash='#/studio'">החוטים שלי</button>
     <button class="${sub === 'all' ? 'on' : ''}" onclick="location.hash='#/studio/all'">כל התחנות</button>
@@ -533,7 +533,7 @@ function renderAllStations(root) {
   const mk = k => k === 'gem' ? '<svg viewBox="-9 -11 18 23"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="currentColor"/></svg>' : k === 'bead' ? '<span class="bd"></span>' : '';
   root.innerHTML = studioHead('all') + (all.length ? `
     <div class="all-bar"><div class="chips" id="af">${filters.map(([k, n, c]) => `<button class="chip ${F === k ? 'on' : ''}" data-f="${k}">${n} · ${c}</button>`).join('')}</div>
-      <a class="btn btn-main btn-sm" href="#/studio/export">${ic('i-share')}ייצוא הסיפורים</a>
+      <a class="btn btn-main btn-sm" href="#/studio/export">${ic('i-open')}שינוי פרטיות וייצוא</a>
       ${cnt('bead') + cnt('gem') ? `<button class="btn btn-soft btn-sm" id="open-all">${ic('i-studio')}${S.openAll ? 'לסגור את החרוזים' : 'לפתוח את כל החרוזים'}</button>` : ''}</div>
     ${axes.map(a => { const st = Stations.byAxis(a.id), shown = st.filter(pass); if (!shown.length) return '';
       const w = st.filter(x => stage(x) !== 'knot').length;
@@ -541,7 +541,7 @@ function renderAllStations(root) {
         <span class="prog" title="${w} מתוך ${st.length} נכתבו"><span style="width:${st.length ? Math.round(w / st.length * 100) : 0}%"></span></span><span class="pc">${w}/${st.length} נכתבו</span></h2>
         <ol class="line ${S.openAll ? 'open' : ''}" style="--ac:${a.color}">${shown.map(s => { const k = stage(s);
           return `<li class="k-${k}"><span class="mk">${mk(k)}</span><a href="#/studio/station/${esc(s.id)}"><span class="yr">${s.year || '?'}</span><b>${esc(s.title)}</b>
-            <span class="m">${k === 'gem' ? 'יהלום: נכתב, עם תובנה' : k === 'bead' ? 'חרוז: נכתב' : 'רק ראש פרק'}</span>
+            <span class="m">${k === 'gem' ? 'יהלום: נכתב, עם תובנה' : k === 'bead' ? 'חרוז: נכתב' : 'רק ראש פרק'} · ${ic(priv(s.privacy).icon)}${priv(s.privacy).name}</span>
             ${S.openAll && k !== 'knot' ? `<span class="full">${esc(s.myStory)}</span>${k === 'gem' ? `<span class="ins">💎 ${esc(s.insight)}</span>` : ''}` : ''}</a>
             ${k === 'knot' ? `<a class="write" href="#/studio/edit-station/${esc(s.id)}">לכתוב את הסיפור</a>` : ''}</li>`; }).join('')}</ol></section>`; }).join('') || `<div class="empty"><p>אין תחנות שמתאימות לסינון הזה.</p></div>`}`
     : `<div class="empty">${emptyArt()}<p>עוד אין תחנות. פתח ציר ראשון בלשונית "החוטים שלי".</p></div>`);
@@ -556,14 +556,16 @@ function renderExport(root) {
   const sel = S.exportSel || (S.exportSel = new Set(Stations.all().filter(x => stage(x) !== 'knot').map(x => x.id)));
   const opt = S.exportOpt || (S.exportOpt = { insight: true, meta: true });
   root.innerHTML = `<button class="back" onclick="location.hash='#/studio/all'">${ic('i-back')}לכל התחנות</button>
-    <div class="page-head" style="padding-top:8px"><div><h1>ייצוא הסיפורים</h1><div class="who">סמן את מה שייכנס לקובץ. מה שלא מסומן לא ייכלל בייצוא הזה, והוא נשאר בכלי כמו שהוא.</div></div></div>
+    <div class="page-head" style="padding-top:8px"><div><h1>בחירת תחנות</h1><div class="who">סמן תחנות, ואז בחר מה לעשות איתן: לשנות מי רואה אותן, או לייצא אותן לקובץ. מה שלא מסומן נשאר כמו שהוא.</div></div></div>
     <div class="exp-tools"><button class="lnk" id="ex-all">לסמן הכל</button><button class="lnk" id="ex-written">רק מה שנכתב</button><button class="lnk" id="ex-none">לנקות הכל</button>
       <label><input type="checkbox" id="ex-ins" ${opt.insight ? 'checked' : ''}> לכלול תובנות</label><label><input type="checkbox" id="ex-meta" ${opt.meta ? 'checked' : ''}> לכלול שנה, מקום ותגיות</label></div>
     <div class="exp-list">${axes.map(a => { const st = Stations.byAxis(a.id); if (!st.length) return '';
       return `<fieldset class="exp-axis" style="--ac:${a.color}"><legend><label><input type="checkbox" data-axis="${a.id}"> <span class="sw"></span>${esc(a.title)}</label></legend>
         ${st.map(x => { const k = stage(x); return `<label class="exp-row ${k}"><input type="checkbox" data-s="${esc(x.id)}" ${sel.has(x.id) ? 'checked' : ''}>
-          <span class="yr">${x.year || ''}</span><span class="t">${esc(x.title)}</span><span class="st">${k === 'gem' ? 'יהלום' : k === 'bead' ? 'נכתב' : 'רק ראש פרק'}</span></label>`; }).join('')}</fieldset>`; }).join('')}</div>
-    <div class="form-acts exp-acts"><span id="ex-count"></span>
+          <span class="yr">${x.year || ''}</span><span class="t">${esc(x.title)}</span><span class="st">${k === 'gem' ? 'יהלום' : k === 'bead' ? 'נכתב' : 'רק ראש פרק'} · ${priv(x.privacy).name}</span></label>`; }).join('')}</fieldset>`; }).join('')}</div>
+    <div class="bulk-priv"><b>מי יראה את התחנות המסומנות?</b>
+      ${PRIVACY.map(p => `<button class="btn btn-soft btn-sm" data-bp="${p.id}" style="--cd:${p.color}">${ic(p.icon)}${p.name}: ${p.hint}</button>`).join('')}</div>
+    <div class="form-acts exp-acts"><b style="width:100%">ייצוא לקובץ</b><span id="ex-count"></span>
       <button class="btn btn-main" id="ex-print">${ic('i-studio')}מסמך לקריאה והדפסה (PDF)</button>
       <button class="btn btn-soft" id="ex-txt">קובץ טקסט</button>
       <button class="btn btn-soft" id="ex-copy">העתקה</button>
@@ -587,6 +589,16 @@ function renderExport(root) {
     return L.join('\n'); };
   const download = (name, data, type) => { const u = URL.createObjectURL(new Blob([data], { type })); const el = Object.assign(document.createElement('a'), { href: u, download: name }); document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); };
   const fname = ext => `WUMY ${myName() || ''} ${new Date().toISOString().slice(0, 10)}.${ext}`.replace(/\s+/g, ' ');
+  root.querySelectorAll('[data-bp]').forEach(b => b.onclick = async () => {
+    if (!need()) return; const pv = b.dataset.bp;
+    if (pv !== 'private' && !S.user) { toast('כדי להפוך תחנות לגלויות צריך להתחבר עם גוגל'); return signIn(); }
+    const list = Stations.all().filter(x => sel.has(x.id) && x.privacy !== pv);
+    if (!list.length) return toast('כל התחנות המסומנות כבר במצב הזה');
+    if (pv === 'public' && !await confirmDlg('להפוך לפתוח?', `${plural(list.length, 'תחנה תהיה גלויה', 'תחנות יהיו גלויות')} לכל מי שמקבל קישור, יופיעו בקיר "פתיחה לעולם" ובתיק העבודות שלך, עם השם שלך.`, 'להפוך לפתוח')) return;
+    b.disabled = true; let ok = 0, fail = 0;
+    for (const x of list) { try { await Stations.save({ ...x, privacy: pv }, x); ok++; } catch (e) { console.warn(e); fail++; } }
+    S.exportSel = null; toast(fail ? `עודכנו ${ok}, נכשלו ${fail}. ייתכן שחוקי האבטחה ב-Firebase עוד לא עודכנו` : `${plural(ok, 'תחנה עודכנה', 'תחנות עודכנו')}`); rerender();
+  });
   $('#ex-txt').onclick = () => { if (need()) { download(fname('txt'), '﻿' + asText(), 'text/plain;charset=utf-8'); toast('הקובץ ירד'); } };
   $('#ex-copy').onclick = async () => { if (!need()) return; try { await navigator.clipboard.writeText(asText()); toast('הועתק. אפשר להדביק במסמך או בהודעה'); } catch { toast('ההעתקה לא הצליחה'); } };
   $('#ex-json').onclick = () => { if (!need()) return; const g = chosen();
