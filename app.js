@@ -335,6 +335,7 @@ function renderStudio(rest) {
   if (sub === 'polish') return renderPolish(root, id);
   if (sub === 'body') return renderBody(root, id);
   if (sub === 'all') return renderAllStations(root);
+  if (sub === 'export') return renderExport(root);
   renderThreads(root);
 }
 
@@ -532,6 +533,7 @@ function renderAllStations(root) {
   const mk = k => k === 'gem' ? '<svg viewBox="-9 -11 18 23"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="currentColor"/></svg>' : k === 'bead' ? '<span class="bd"></span>' : '';
   root.innerHTML = studioHead('all') + (all.length ? `
     <div class="all-bar"><div class="chips" id="af">${filters.map(([k, n, c]) => `<button class="chip ${F === k ? 'on' : ''}" data-f="${k}">${n} · ${c}</button>`).join('')}</div>
+      <a class="btn btn-main btn-sm" href="#/studio/export">${ic('i-share')}ייצוא הסיפורים</a>
       ${cnt('bead') + cnt('gem') ? `<button class="btn btn-soft btn-sm" id="open-all">${ic('i-studio')}${S.openAll ? 'לסגור את החרוזים' : 'לפתוח את כל החרוזים'}</button>` : ''}</div>
     ${axes.map(a => { const st = Stations.byAxis(a.id), shown = st.filter(pass); if (!shown.length) return '';
       const w = st.filter(x => stage(x) !== 'knot').length;
@@ -545,6 +547,67 @@ function renderAllStations(root) {
     : `<div class="empty">${emptyArt()}<p>עוד אין תחנות. פתח ציר ראשון בלשונית "החוטים שלי".</p></div>`);
   root.querySelectorAll('#af [data-f]').forEach(b => b.onclick = () => { S.allFilter = b.dataset.f; rerender(); });
   const oa = $('#open-all'); if (oa) oa.onclick = () => { S.openAll = !S.openAll; rerender(); };
+}
+
+
+/* — Export: choose stories and download them — */
+function renderExport(root) {
+  const axes = Axes.all();
+  const sel = S.exportSel || (S.exportSel = new Set(Stations.all().filter(x => stage(x) !== 'knot').map(x => x.id)));
+  const opt = S.exportOpt || (S.exportOpt = { insight: true, meta: true });
+  root.innerHTML = `<button class="back" onclick="location.hash='#/studio/all'">${ic('i-back')}לכל התחנות</button>
+    <div class="page-head" style="padding-top:8px"><div><h1>ייצוא הסיפורים</h1><div class="who">סמן את מה שייכנס לקובץ. מה שלא מסומן לא ייכלל בייצוא הזה, והוא נשאר בכלי כמו שהוא.</div></div></div>
+    <div class="exp-tools"><button class="lnk" id="ex-all">לסמן הכל</button><button class="lnk" id="ex-written">רק מה שנכתב</button><button class="lnk" id="ex-none">לנקות הכל</button>
+      <label><input type="checkbox" id="ex-ins" ${opt.insight ? 'checked' : ''}> לכלול תובנות</label><label><input type="checkbox" id="ex-meta" ${opt.meta ? 'checked' : ''}> לכלול שנה, מקום ותגיות</label></div>
+    <div class="exp-list">${axes.map(a => { const st = Stations.byAxis(a.id); if (!st.length) return '';
+      return `<fieldset class="exp-axis" style="--ac:${a.color}"><legend><label><input type="checkbox" data-axis="${a.id}"> <span class="sw"></span>${esc(a.title)}</label></legend>
+        ${st.map(x => { const k = stage(x); return `<label class="exp-row ${k}"><input type="checkbox" data-s="${esc(x.id)}" ${sel.has(x.id) ? 'checked' : ''}>
+          <span class="yr">${x.year || ''}</span><span class="t">${esc(x.title)}</span><span class="st">${k === 'gem' ? 'יהלום' : k === 'bead' ? 'נכתב' : 'רק ראש פרק'}</span></label>`; }).join('')}</fieldset>`; }).join('')}</div>
+    <div class="form-acts exp-acts"><span id="ex-count"></span>
+      <button class="btn btn-main" id="ex-print">${ic('i-studio')}מסמך לקריאה והדפסה (PDF)</button>
+      <button class="btn btn-soft" id="ex-txt">קובץ טקסט</button>
+      <button class="btn btn-soft" id="ex-copy">העתקה</button>
+      <button class="btn btn-soft" id="ex-json">קובץ גיבוי</button></div>`;
+  const paintAxes = () => {
+    $('#ex-count').textContent = `${plural(sel.size, 'סיפור נבחר', 'סיפורים נבחרו')}`;
+    root.querySelectorAll('[data-axis]').forEach(cb => { const ids = Stations.byAxis(cb.dataset.axis).map(x => x.id); const n = ids.filter(i => sel.has(i)).length; cb.checked = n === ids.length; cb.indeterminate = n > 0 && n < ids.length; });
+  };
+  root.querySelectorAll('[data-s]').forEach(cb => cb.onchange = () => { cb.checked ? sel.add(cb.dataset.s) : sel.delete(cb.dataset.s); paintAxes(); });
+  root.querySelectorAll('[data-axis]').forEach(cb => cb.onchange = () => { Stations.byAxis(cb.dataset.axis).forEach(x => cb.checked ? sel.add(x.id) : sel.delete(x.id)); renderExport(root); });
+  const setAll = f => { sel.clear(); Stations.all().filter(f).forEach(x => sel.add(x.id)); renderExport(root); };
+  $('#ex-all').onclick = () => setAll(() => true); $('#ex-written').onclick = () => setAll(x => stage(x) !== 'knot'); $('#ex-none').onclick = () => setAll(() => false);
+  $('#ex-ins').onchange = e => opt.insight = e.target.checked; $('#ex-meta').onchange = e => opt.meta = e.target.checked;
+  paintAxes();
+  const chosen = () => axes.map(a => ({ a, st: Stations.byAxis(a.id).filter(x => sel.has(x.id)) })).filter(g => g.st.length);
+  const need = () => { if (!sel.size) { toast('לא נבחר אף סיפור'); return false; } return true; };
+  const meta = x => [x.year, x.place, (x.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join(' · ');
+  const asText = () => { const L = [`הסיפורים של ${myName()} · WUMY · מפת הצמתים`, ''];
+    chosen().forEach(({ a, st }) => { L.push('════ ' + a.title + ' ════', '');
+      st.forEach(x => { L.push('✦ ' + x.title); if (opt.meta && meta(x)) L.push(meta(x)); if (x.myStory) L.push('', x.myStory); if (opt.insight && x.insight) L.push('', '💎 ' + x.insight); if (x.sourceUrl) L.push('פורסם במקור: ' + x.sourceUrl); L.push('', ''); }); });
+    return L.join('\n'); };
+  const download = (name, data, type) => { const u = URL.createObjectURL(new Blob([data], { type })); const el = Object.assign(document.createElement('a'), { href: u, download: name }); document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); };
+  const fname = ext => `WUMY ${myName() || ''} ${new Date().toISOString().slice(0, 10)}.${ext}`.replace(/\s+/g, ' ');
+  $('#ex-txt').onclick = () => { if (need()) { download(fname('txt'), '﻿' + asText(), 'text/plain;charset=utf-8'); toast('הקובץ ירד'); } };
+  $('#ex-copy').onclick = async () => { if (!need()) return; try { await navigator.clipboard.writeText(asText()); toast('הועתק. אפשר להדביק במסמך או בהודעה'); } catch { toast('ההעתקה לא הצליחה'); } };
+  $('#ex-json').onclick = () => { if (!need()) return; const g = chosen();
+    download(fname('json'), JSON.stringify({ app: 'WUMY', version: 1, exportedAt: new Date().toISOString(), name: myName(), axes: g.map(({ a }) => ({ id: a.id, title: a.title, color: a.color, domainId: a.domainId })),
+      stations: g.flatMap(({ st }) => st.map(({ src, ...x }) => ({ ...x, createdAt: ts(x) }))) }, null, 1), 'application/json'); toast('קובץ הגיבוי ירד'); };
+  $('#ex-print').onclick = () => { if (!need()) return;
+    const body = chosen().map(({ a, st }) => `<section><h2 style="color:${a.color}">${esc(a.title)}</h2>${st.map(x => `<article><h3>${esc(x.title)}</h3>${opt.meta && meta(x) ? `<div class="m">${esc(meta(x))}</div>` : ''}${x.myStory ? `<p>${esc(x.myStory)}</p>` : '<p class="e">(עוד לא נכתב)</p>'}${opt.insight && x.insight ? `<blockquote>💎 ${esc(x.insight)}</blockquote>` : ''}</article>`).join('')}</section>`).join('');
+    const w = window.open('', '_blank'); if (!w) return toast('הדפדפן חסם חלון חדש. אפשר לבחור "קובץ טקסט" במקום');
+    w.document.write(`<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>הסיפורים של ${esc(myName())} · WUMY</title>
+      <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500&family=Noto+Sans+Hebrew:wght@400&display=swap" rel="stylesheet">
+      <style>body{font-family:'Noto Sans Hebrew',sans-serif;max-width:680px;margin:40px auto;padding:0 24px;color:#3a2a1d;line-height:1.8;font-size:12pt}
+      h1,h2,h3{font-family:'Frank Ruhl Libre',serif;font-weight:500}h1{font-size:28pt;margin-bottom:0}.sub{color:#6b5443;margin-bottom:30px}
+      h2{font-size:20pt;border-bottom:1px solid #ddd;padding-bottom:6px;margin-top:40px;page-break-after:avoid}h3{font-size:15pt;margin:24px 0 2px;page-break-after:avoid}
+      .m{color:#9a8471;font-size:10.5pt}p{white-space:pre-wrap;margin:8px 0}.e{color:#9a8471}article{page-break-inside:avoid}
+      blockquote{margin:10px 0;padding:8px 14px;background:#f6efe0;border-radius:8px;font-family:'Frank Ruhl Libre',serif;font-size:13pt}
+      .foot{margin-top:50px;color:#9a8471;font-size:10pt;text-align:center}@media print{.no{display:none}}</style></head><body>
+      <button class="no" onclick="print()" style="float:left;padding:8px 18px;border-radius:20px;border:1px solid #ccc;background:#fff;cursor:pointer">הדפסה / שמירה כ-PDF</button>
+      <h1>הסיפורים של ${esc(myName())}</h1><div class="sub">WUMY · מפת הצמתים · ${new Date().toLocaleDateString('he-IL')}</div>${body}
+      <div class="foot">נכתב ב-WUMY · מפת הצמתים · ${SITE}<br>© Bareket Studio</div></body></html>`);
+    w.document.close();
+  };
 }
 
 /* — Body view (Vitruvian figure, axes grouped by domain) — */
