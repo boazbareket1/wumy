@@ -650,7 +650,7 @@ function renderAxis(root, id) {
   root.innerHTML = `<button class="back" onclick="location.hash='#/studio'">${ic('i-back')}לחוטים שלי</button>
     <div class="dom-hero" style="--dcd:${a.color}"><h1>${esc(a.title)}</h1>
       <p>${d ? `ציר ב${d.name} · ` : ''}${plural(st.length, 'תחנה', 'תחנות')} על החוט</p>
-      <div class="acts"><a class="btn btn-soft btn-sm" href="#/studio/edit-axis/${a.id}">עריכת הציר</a></div></div>
+      <div class="acts">${st.some(x => stage(x) !== 'knot') ? `<button class="btn btn-main btn-sm" id="open-all">${ic('i-studio')}${S.openAll ? 'לסגור את החרוזים' : 'לפתוח את כל החרוזים'}</button>` : ''}<a class="btn btn-soft btn-sm" href="#/studio/edit-axis/${a.id}">עריכת הציר</a></div></div>
     <form class="quick" id="quick"><span class="flbl">לקשור תחנה חדשה לחוט</span><div class="fhint">רושמים עכשיו כותרת ושנה, ואת הסיפור כותבים מתי שבא.</div>
       <div class="quick-row"><input class="in" id="q-title" maxlength="160" placeholder="למשל: הפטיפון של ההורים בסלון"><input class="in yr" id="q-year" type="number" inputmode="numeric" placeholder="שנה"><button class="btn btn-main" type="submit">${ic('i-plus')}לקשור</button></div>
       <details class="outline"><summary>או לכתוב רשימה של ראשי פרקים</summary>
@@ -661,13 +661,15 @@ function renderAxis(root, id) {
         <input class="in" id="p-url" type="url" inputmode="url" placeholder="קישור לפוסט (לא חובה)" style="margin-bottom:8px">
         <textarea class="in" id="p-text" style="min-height:150px" placeholder="הטקסט של הפוסט"></textarea>
         <div class="quick-row" style="margin-top:8px"><input class="in yr" id="p-year" type="number" inputmode="numeric" placeholder="שנה"><button class="btn btn-main btn-sm" type="button" id="p-go">להפוך לחרוז על החוט</button></div></details></form>
-    ${st.length ? `<ol class="line" style="--ac:${a.color}">${st.map(s => { const k = stage(s), p = priv(s.privacy);
+    ${st.length ? `<ol class="line ${S.openAll ? 'open' : ''}" style="--ac:${a.color}">${st.map(s => { const k = stage(s), p = priv(s.privacy);
       return `<li class="k-${k}"><span class="mk">${mk(k)}</span>
         <a href="#/studio/station/${esc(s.id)}"><span class="yr">${s.year || '?'}</span><b>${esc(s.title)}</b>
         <span class="m">${k === 'gem' ? 'יהלום: תובנה' : k === 'bead' ? 'חרוז: סיפור' : 'מחכה לסיפור'} · ${ic(p.icon)}${p.name}</span>
-        ${k === 'gem' ? `<span class="ins">${esc(s.insight)}</span>` : k === 'bead' ? `<span class="x">${esc(s.myStory)}</span>` : ''}</a>
+        ${S.openAll ? (k !== 'knot' ? `<span class="full">${esc(s.myStory)}</span>` : '') + (k === 'gem' ? `<span class="ins">💎 ${esc(s.insight)}</span>` : '')
+          : k === 'gem' ? `<span class="ins">${esc(s.insight)}</span>` : k === 'bead' ? `<span class="x">${esc(s.myStory)}</span>` : ''}</a>
         ${k === 'knot' ? `<a class="write" href="#/studio/edit-station/${esc(s.id)}">לכתוב את הסיפור</a>` : k === 'bead' ? `<a class="write" href="#/studio/polish/${esc(s.id)}">לטש ליהלום</a>` : ''}</li>`; }).join('')}</ol>`
       : `<div class="empty">${emptyArt()}<p>הציר עוד ריק. מה התחנה הכי מוקדמת שאתה זוכר בנושא הזה?</p></div>`}`;
+  const oa = $('#open-all'); if (oa) oa.onclick = () => { S.openAll = !S.openAll; rerender(); };
   $('#quick').onsubmit = async e => {
     e.preventDefault(); const t = $('#q-title').value.trim(); if (!t) { $('#q-title').focus(); return toast('נא לכתוב כותרת לתחנה'); }
     await Stations.save({ axisId: id, title: t, year: parseInt($('#q-year').value) || null, myStory: '', privacy: 'private' }, null);
