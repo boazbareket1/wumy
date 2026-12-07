@@ -337,12 +337,18 @@ function renderStudio(rest) {
 }
 
 /* — Threads view: strands flowing from the head (facing the future) back toward the past — */
-const HEAD = `<image href="figure.webp" x="150" y="64" width="270" height="305" preserveAspectRatio="xMidYMid meet" aria-hidden="true"/>`;
+const FIGURES = {
+  generic: { name: 'דמות כללית', src: 'figure-generic.webp', x: 150, y: 30, w: 270, h: 400, roots: [[212, 95], [186, 180], [178, 260]], dark: true },
+  woman:   { name: 'אישה', src: 'figure-woman.webp', x: 185, y: 40, w: 235, h: 340, roots: [[296, 92], [276, 170], [264, 222]] },
+  man:     { name: 'גבר', src: 'figure.webp', x: 150, y: 64, w: 270, h: 305, roots: [[226, 112], [190, 168], [180, 214]] }
+};
+let CURFIG = FIGURES.generic;
+const figSvg = f => `<image href="${f.src}" x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"/>`;
 function strandPath(i, n, phase, off = 0) {
   // roots run from the back of the head down the back; threads trail behind (to the left), toward the past
   const f = n > 1 ? i / (n - 1) : .35;
   const lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-  let [x0, y0] = f < .5 ? lerp([226, 112], [190, 168], f / .5) : lerp([190, 168], [180, 214], (f - .5) / .5);
+  const R = CURFIG.roots; let [x0, y0] = f < .5 ? lerp(R[0], R[1], f / .5) : lerp(R[1], R[2], (f - .5) / .5);
   y0 += off * 2; x0 -= Math.abs(off) * 2;
   const yEnd = 40 + (n > 1 ? i * (370 / (n - 1)) : 180) + off * 7;
   const x1 = 8, pts = [], curl = i % 3 === 1;
@@ -420,8 +426,10 @@ async function worldWindow(el, s, canAttach) {
 function renderThreads(root) {
   const axes = Axes.all();
   const profile = getProfile();
+  CURFIG = FIGURES[profile.figure] || FIGURES.generic;
   root.innerHTML = studioHead('threads') + (axes.length ? `
-    <div class="threads-wrap">
+    <div class="threads-wrap ${CURFIG.dark ? 'dark' : ''}">
+      <div class="fig-pick" role="radiogroup" aria-label="הדמות שלי"><span>הדמות שלי:</span>${Object.entries(FIGURES).map(([k, f]) => `<button type="button" class="chip ${f === CURFIG ? 'on' : ''}" data-fig="${k}">${f.name}</button>`).join('')}</div>
       <svg class="threads" id="threads" viewBox="0 0 420 460" aria-label="החוטים שלי: צירי הנושא נמשכים מהגוף לאחור, אל העבר"></svg>
       <div class="threads-legend"><span><svg viewBox="-6 -6 12 12" width="11"><circle r="4" fill="none" stroke="#94681a" stroke-width="1.4"/></svg>קשר: תחנה שמחכה לסיפור</span><span><svg viewBox="-7 -7 14 14" width="12"><circle r="6" fill="#d4a13c"/></svg>חרוז: סיפור</span><span><svg viewBox="-9 -11 18 23" width="13"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="#c0623f"/></svg>יהלום: תובנה והסיפור שהביא אליה</span><span>ליד הדמות: היום. בקצה החוט: הילדות</span></div>
     </div>
@@ -432,6 +440,7 @@ function renderThreads(root) {
       <a class="btn btn-main" href="#/studio/new-axis">לפתוח את הציר הראשון</a>
       <div class="sugg" style="justify-content:center;margin-top:22px">${SUGGEST.slice(0, 8).map(([t]) => `<a class="chip" href="#/studio/new-axis/${encodeURIComponent(t)}">${esc(t)}</a>`).join('')}</div></div>`);
   if (!axes.length) return;
+  root.querySelectorAll('[data-fig]').forEach(b => b.onclick = () => { setProfile({ figure: b.dataset.fig }); rerender(); });
   $('#by').onclick = e => { e.preventDefault(); const v = parseInt(prompt('שנת לידה (למשל 1968)', profile.birthYear || '')); if (v > 1900 && v <= THIS_YEAR) { setProfile({ birthYear: v }); rerender(); } };
   const svg = $('#threads');
   const n = axes.length;
@@ -444,14 +453,14 @@ function renderThreads(root) {
     <g class="time" font-family="Noto Sans Hebrew" font-size="11" fill="#9a8471" style="direction:ltr"><text x="250" y="452" text-anchor="middle">היום</text><text x="10" y="452" text-anchor="start">${minYear}</text>
     <path d="M250 440 H10" stroke="#c9b597" stroke-dasharray="2 4"/><path d="M16 436 l-6 4 6 4" stroke="#c9b597" fill="none"/></g>
     <g class="dust" fill="#d4a13c">${Array.from({ length: 26 }, (_, k) => `<circle cx="${(10 + (k * 97) % 200).toFixed(0)}" cy="${(30 + (k * 151) % 390).toFixed(0)}" r="${(0.6 + (k % 3) * .5).toFixed(1)}" opacity="${(.25 + (k % 4) * .12).toFixed(2)}"/>`).join('')}</g>
-    ${HEAD}<g id="strands"></g>`;
+    ${figSvg(CURFIG)}<g id="strands"></g>`;
   const g = $('#strands');
   g.innerHTML = axes.map((a, i) => { const st = Stations.byAxis(a.id);
     return `<g class="strand" data-a="${a.id}" style="cursor:pointer"><path class="s-hit" d="" stroke="transparent" stroke-width="16" fill="none"/>
       <path class="s-line" d="" stroke="${a.color}" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".85"/>
       <path class="s-f1" d="" stroke="${a.color}" stroke-width=".7" fill="none" opacity=".5"/><path class="s-f2" d="" stroke="${a.color}" stroke-width=".55" fill="none" opacity=".35"/>
       ${st.map(s => `<g class="bead" data-s="${s.id}" data-y="${s.year || ''}"><title>${esc(s.title)}${s.year ? ' · ' + s.year : ''}</title>${beadSvg(s, a.color)}</g>`).join('')}
-      <text class="s-lab" font-family="Frank Ruhl Libre" font-size="14" font-weight="600" fill="${a.color}" text-anchor="middle" style="direction:ltr;paint-order:stroke" stroke="#fbf3e4" stroke-width="3">${esc(a.title)}</text></g>`; }).join('');
+      <text class="s-lab" font-family="Frank Ruhl Libre" font-size="14" font-weight="600" fill="${a.color}" text-anchor="middle" style="direction:ltr;paint-order:stroke" stroke="${CURFIG.dark ? '#0b1020' : '#fbf3e4'}" stroke-width="3">${esc(a.title)}</text></g>`; }).join('');
   const strands = [...g.querySelectorAll('.strand')];
   strands.forEach((el, i) => {
     el.addEventListener('click', e => { const b = e.target.closest('.bead'); go(b ? '#/studio/station/' + b.dataset.s : '#/studio/axis/' + el.dataset.a); });
@@ -474,7 +483,7 @@ function renderThreads(root) {
         const pt = p.getPointAtLength(L * t);
         b.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
       });
-      const lp = p.getPointAtLength(L * .22), lab = el.querySelector('.s-lab');
+      const lp = p.getPointAtLength(L * .5), lab = el.querySelector('.s-lab');
       lab.setAttribute('x', lp.x.toFixed(1)); lab.setAttribute('y', (lp.y - 9).toFixed(1));
     });
     if (!reduce && location.hash.replace(/^#\/?/, '').split('/')[0] === 'studio') threadAnim = requestAnimationFrame(frame);
