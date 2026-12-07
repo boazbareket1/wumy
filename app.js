@@ -307,6 +307,7 @@ function studioHead(sub) {
     ${nm ? `<div class="who">${esc(nm)} · ${plural(na, 'ציר', 'צירים')} · ${plural(ns, 'תחנה', 'תחנות')}</div>` : ''}</div>
     <a class="btn btn-main" href="#/studio/new-axis">${ic('i-plus')}ציר נושא חדש</a></div>
     <div class="subtabs"><button class="${sub === 'threads' ? 'on' : ''}" onclick="location.hash='#/studio'">החוטים שלי</button>
+    <button class="${sub === 'all' ? 'on' : ''}" onclick="location.hash='#/studio/all'">כל התחנות</button>
     <button class="${sub === 'body' ? 'on' : ''}" onclick="location.hash='#/studio/body'">האדם במעגל</button></div>`;
 }
 function emptyArt() {
@@ -333,6 +334,7 @@ function renderStudio(rest) {
   if (sub === 'edit-station') return renderStationForm(root, id);
   if (sub === 'polish') return renderPolish(root, id);
   if (sub === 'body') return renderBody(root, id);
+  if (sub === 'all') return renderAllStations(root);
   renderThreads(root);
 }
 
@@ -517,6 +519,32 @@ function renderThreads(root) {
     if (!reduce && location.hash.replace(/^#\/?/, '').split('/')[0] === 'studio') threadAnim = requestAnimationFrame(frame);
   };
   threadAnim = requestAnimationFrame(frame);
+}
+
+
+/* — All stations, across every axis: what is written and what is only a headline — */
+function renderAllStations(root) {
+  const axes = Axes.all(), all = Stations.all();
+  const cnt = k => all.filter(x => stage(x) === k).length;
+  const F = S.allFilter || 'all';
+  const filters = [['all', 'הכל', all.length], ['knot', 'רק ראש פרק', cnt('knot')], ['bead', 'נכתבו', cnt('bead') + cnt('gem')], ['gem', 'יהלומים', cnt('gem')]];
+  const pass = x => F === 'all' || (F === 'bead' ? stage(x) !== 'knot' : stage(x) === F);
+  const mk = k => k === 'gem' ? '<svg viewBox="-9 -11 18 23"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="currentColor"/></svg>' : k === 'bead' ? '<span class="bd"></span>' : '';
+  root.innerHTML = studioHead('all') + (all.length ? `
+    <div class="all-bar"><div class="chips" id="af">${filters.map(([k, n, c]) => `<button class="chip ${F === k ? 'on' : ''}" data-f="${k}">${n} · ${c}</button>`).join('')}</div>
+      ${cnt('bead') + cnt('gem') ? `<button class="btn btn-soft btn-sm" id="open-all">${ic('i-studio')}${S.openAll ? 'לסגור את החרוזים' : 'לפתוח את כל החרוזים'}</button>` : ''}</div>
+    ${axes.map(a => { const st = Stations.byAxis(a.id), shown = st.filter(pass); if (!shown.length) return '';
+      const w = st.filter(x => stage(x) !== 'knot').length;
+      return `<section class="all-axis" style="--ac:${a.color}"><h2><a href="#/studio/axis/${a.id}"><span class="sw"></span>${esc(a.title)}</a>
+        <span class="prog" title="${w} מתוך ${st.length} נכתבו"><span style="width:${st.length ? Math.round(w / st.length * 100) : 0}%"></span></span><span class="pc">${w}/${st.length} נכתבו</span></h2>
+        <ol class="line ${S.openAll ? 'open' : ''}" style="--ac:${a.color}">${shown.map(s => { const k = stage(s);
+          return `<li class="k-${k}"><span class="mk">${mk(k)}</span><a href="#/studio/station/${esc(s.id)}"><span class="yr">${s.year || '?'}</span><b>${esc(s.title)}</b>
+            <span class="m">${k === 'gem' ? 'יהלום: נכתב, עם תובנה' : k === 'bead' ? 'חרוז: נכתב' : 'רק ראש פרק'}</span>
+            ${S.openAll && k !== 'knot' ? `<span class="full">${esc(s.myStory)}</span>${k === 'gem' ? `<span class="ins">💎 ${esc(s.insight)}</span>` : ''}` : ''}</a>
+            ${k === 'knot' ? `<a class="write" href="#/studio/edit-station/${esc(s.id)}">לכתוב את הסיפור</a>` : ''}</li>`; }).join('')}</ol></section>`; }).join('') || `<div class="empty"><p>אין תחנות שמתאימות לסינון הזה.</p></div>`}`
+    : `<div class="empty">${emptyArt()}<p>עוד אין תחנות. פתח ציר ראשון בלשונית "החוטים שלי".</p></div>`);
+  root.querySelectorAll('#af [data-f]').forEach(b => b.onclick = () => { S.allFilter = b.dataset.f; rerender(); });
+  const oa = $('#open-all'); if (oa) oa.onclick = () => { S.openAll = !S.openAll; rerender(); };
 }
 
 /* — Body view (Vitruvian figure, axes grouped by domain) — */
