@@ -14,6 +14,24 @@ service cloud.firestore {
       }
     }
 
+    // Questions & comments from readers on public stations
+    match /talk/{id} {
+      function station(nid) { return get(/databases/$(database)/documents/nodes/$(nid)).data; }
+      allow read: if resource.data.hidden == false
+        || (request.auth != null && request.auth.uid == resource.data.ownerId);
+      allow create: if request.resource.data.kind in ['q', 'c']
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1500
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+        && request.resource.data.reply == '' && request.resource.data.hidden == false && request.resource.data.seen == false
+        && station(request.resource.data.nodeId).privacy == 'public'
+        && station(request.resource.data.nodeId).ownerId == request.resource.data.ownerId
+        && (request.resource.data.askerId == null || (request.auth != null && request.resource.data.askerId == request.auth.uid));
+      allow update: if request.auth != null && request.auth.uid == resource.data.ownerId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply', 'repliedAt', 'hidden', 'seen'])
+        && request.resource.data.reply is string && request.resource.data.reply.size() <= 2000;
+      allow delete: if request.auth != null && request.auth.uid == resource.data.ownerId;
+    }
+
     // Stations (stories). "private" ones never reach the server.
     match /nodes/{id} {
       function signedIn() { return request.auth != null; }

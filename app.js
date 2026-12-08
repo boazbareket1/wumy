@@ -2,7 +2,7 @@
 import {
   initializeApp, getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
   onAuthStateChanged, signOut, getFirestore, collection, doc, setDoc, deleteDoc, query, where, limit,
-  onSnapshot, serverTimestamp, getDoc
+  onSnapshot, serverTimestamp, getDoc, addDoc, updateDoc
 } from './fb.js';
 
 /* ───────── Config ───────── */
@@ -62,7 +62,7 @@ function confirmDlg(title, body, okText = 'אישור') {
 }
 
 /* ───────── State ───────── */
-const S = { user: null, cloud: [], cloudAxes: [], cloudReady: false, fbOk: false };
+const S = { user: null, cloud: [], cloudAxes: [], cloudReady: false, fbOk: false, talk: [] };
 const getProfile = () => ls.get(UK, {});
 const setProfile = p => ls.set(UK, { ...getProfile(), ...p });
 const myName = () => getProfile().name || S.user?.displayName || '';
@@ -89,7 +89,7 @@ try {
   auth = getAuth(app); db = getFirestore(app); S.fbOk = true;
   getRedirectResult(auth).catch(() => {});
   onAuthStateChanged(auth, u => {
-    S.user = u; S.cloud = []; S.cloudAxes = []; S.cloudReady = false;
+    S.user = u; S.cloud = []; S.cloudAxes = []; S.cloudReady = false; S.talk = [];
     unsubs.forEach(f => f()); unsubs = [];
     if (u) {
       if (!getProfile().name && u.displayName) setProfile({ name: u.displayName.split(' ')[0] });
@@ -97,6 +97,8 @@ try {
       let got = 0; const ready = () => { if (++got >= 2) S.cloudReady = true; rerender(); };
       unsubs.push(onSnapshot(query(collection(db, 'nodes'), where('ownerId', '==', u.uid)),
         snap => { S.cloud = snap.docs.map(d => ({ ...d.data(), id: d.id, src: 'cloud' })); ready(); }, e => { console.warn(e); ready(); }));
+      unsubs.push(onSnapshot(query(collection(db, 'talk'), where('ownerId', '==', u.uid)),
+        snap => { S.talk = snap.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)); renderAuth(); if (parse().wing === 'studio') rerender(); }, e => console.warn(e)));
       unsubs.push(onSnapshot(collection(db, 'users', u.uid, 'axes'),
         snap => { S.cloudAxes = snap.docs.map(d => ({ ...d.data(), id: d.id, src: 'cloud' })); syncLocalAxesUp(); ready(); }, e => { console.warn(e); ready(); }));
     }
@@ -307,7 +309,8 @@ function studioHead(sub) {
   const nm = myName(), na = Axes.all().length, ns = Stations.all().length;
   return `<div class="page-head"><div><h1>סדנת יצירת הסיפור</h1><div class="latin">The Story Studio</div>
     ${nm ? `<div class="who">${esc(nm)} · ${plural(na, 'ציר', 'צירים')} · ${plural(ns, 'תחנה', 'תחנות')}${S.user ? ` · <a href="#/u/${esc(S.user.uid)}">תיק העבודות הפתוח שלי</a>` : ''}</div>` : ''}</div>
-    <a class="btn btn-main" href="#/studio/new-axis">${ic('i-plus')}ציר נושא חדש</a></div>
+    <div class="hd-acts">${S.user ? `<a class="btn btn-soft btn-sm talk-badge" href="#/studio/talk">שאלות ותגובות${S.talk.filter(t => !t.seen).length ? `<em>${S.talk.filter(t => !t.seen).length}</em>` : ''}</a>` : ''}
+    <a class="btn btn-main" href="#/studio/new-axis">${ic('i-plus')}ציר נושא חדש</a></div></div>
     <div class="subtabs"><button class="${sub === 'threads' ? 'on' : ''}" onclick="location.hash='#/studio'">החוטים שלי</button>
     <button class="${sub === 'all' ? 'on' : ''}" onclick="location.hash='#/studio/all'">כל התחנות</button>
     <button class="${sub === 'body' ? 'on' : ''}" onclick="location.hash='#/studio/body'">האדם במעגל</button></div>`;
@@ -338,6 +341,7 @@ function renderStudio(rest) {
   if (sub === 'body') return renderBody(root, id);
   if (sub === 'all') return renderAllStations(root);
   if (sub === 'export') return renderExport(root);
+  if (sub === 'talk') return renderTalkInbox(root);
   renderThreads(root);
 }
 
@@ -876,6 +880,69 @@ function geminiPanel(s, a, onApply) {
   };
 }
 
+
+/* — Questions & comments on stations ("talk") — */
+const talkWhen = t => { const ms = t.createdAt?.toMillis?.(); return ms ? new Date(ms).toLocaleDateString('he-IL') : ''; };
+function talkItem(t, owner) {
+  return `<div class="talk-item ${t.kind === 'q' ? 'q' : 'c'} ${t.hidden ? 'hid' : ''}" data-t="${esc(t.id)}">
+    <div class="th"><b>${esc(t.name)}</b><span>${t.kind === 'q' ? 'שאלה' : 'תגובה'} · ${talkWhen(t)}${owner && !t.seen ? ' · <em>חדש</em>' : ''}${t.hidden ? ' · מוסתר' : ''}</span></div>
+    <div class="tx">${esc(t.text)}</div>
+    ${t.reply ? `<div class="rp"><b>${esc(t.ownerName || 'תשובה')}:</b> ${esc(t.reply)}</div>` : ''}
+    ${owner ? `<div class="ta"><textarea class="in" rows="2" placeholder="${t.reply ? 'עריכת התשובה' : 'לכתוב תשובה'}">${esc(t.reply || '')}</textarea>
+      <div class="tb"><button class="btn btn-main btn-sm" data-act="reply">${t.reply ? 'לעדכן תשובה' : 'לפרסם תשובה'}</button>
+      <button class="lnk" data-act="hide">${t.hidden ? 'להציג' : 'להסתיר'}</button><button class="lnk" data-act="del">מחיקה</button></div></div>` : ''}</div>`;
+}
+function bindOwnerTalk(root) {
+  root.querySelectorAll('.talk-item').forEach(el => {
+    const id = el.dataset.t, t = S.talk.find(x => x.id === id); if (!t) return;
+    el.onclick = async e => {
+      const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
+      try {
+        if (a === 'reply') { const r = el.querySelector('textarea').value.trim(); if (!r) return toast('כתוב תשובה'); await updateDoc(doc(db, 'talk', id), { reply: r.slice(0, 2000), repliedAt: serverTimestamp(), seen: true }); toast('התשובה פורסמה מתחת לפרק'); }
+        if (a === 'hide') { await updateDoc(doc(db, 'talk', id), { hidden: !t.hidden, seen: true }); toast(t.hidden ? 'מוצג שוב' : 'הוסתר מהקוראים'); }
+        if (a === 'del') { if (!await confirmDlg('למחוק?', 'השאלה או התגובה יימחקו לצמיתות.', 'מחיקה')) return; await deleteDoc(doc(db, 'talk', id)); toast('נמחק'); }
+      } catch (err) { console.warn(err); toast('הפעולה נכשלה. ייתכן שחוקי האבטחה עוד לא עודכנו'); }
+    };
+  });
+}
+function markSeen(list) { list.filter(t => !t.seen).forEach(t => updateDoc(doc(db, 'talk', t.id), { seen: true }).catch(() => {})); }
+function renderTalkInbox(root) {
+  const list = S.talk;
+  const groups = {}; list.forEach(t => (groups[t.nodeId] ||= { title: t.nodeTitle, items: [] }).items.push(t));
+  root.innerHTML = `<button class="back" onclick="location.hash='#/studio'">${ic('i-back')}לסדנה</button>
+    <div class="page-head" style="padding-top:8px"><div><h1>שאלות ותגובות</h1><div class="who">מה שקוראים כתבו מתחת לפרקים הפתוחים שלך. תשובה שתפרסם תופיע מתחת לפרק.</div></div></div>
+    ${!S.user ? `<div class="empty"><p>כדי לראות שאלות ותגובות צריך להתחבר עם גוגל.</p></div>` : !list.length ? `<div class="empty">${emptyArt()}<p>עוד אין שאלות או תגובות. כשתשתף פרק, הקוראים יוכלו לכתוב לך מתחתיו.</p></div>`
+      : Object.entries(groups).map(([nid, g]) => `<section class="talk-group"><h2><a href="#/studio/station/${esc(nid)}">${esc(g.title || 'תחנה')}</a></h2>${g.items.map(t => talkItem(t, true)).join('')}</section>`).join('')}`;
+  bindOwnerTalk(root); setTimeout(() => markSeen(list), 1500);
+}
+function publicTalk(el, s) {
+  el.innerHTML = `<h3>שאלות ותגובות</h3><div id="talk-list"><p class="ww-empty">טוען…</p></div>
+    <div class="talk-form"><div class="chips" id="tk-kind"><button class="chip on" data-k="q">לשאול את ${esc(s.ownerName || 'הכותב/ת')}</button><button class="chip" data-k="c">להגיב</button></div>
+      <input class="in" id="tk-name" maxlength="60" placeholder="השם שלך" value="${esc(myName())}">
+      <textarea class="in" id="tk-text" maxlength="1500" rows="3" placeholder="מה תרצה לשאול על התחנה הזו?"></textarea>
+      <button class="btn btn-main btn-sm" id="tk-send">לשלוח</button>
+      <p class="ww-empty">השאלה או התגובה יופיעו כאן, ו${esc(s.ownerName || 'הכותב/ת')} יוכל/תוכל לענות.</p></div>`;
+  let kind = 'q';
+  el.querySelector('#tk-kind').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; kind = b.dataset.k; el.querySelectorAll('#tk-kind .chip').forEach(x => x.classList.toggle('on', x === b)); el.querySelector('#tk-text').placeholder = kind === 'q' ? 'מה תרצה לשאול על התחנה הזו?' : 'מה עורר בך הסיפור? אולי יש לך תחנה דומה?'; };
+  const un = onSnapshot(query(collection(db, 'talk'), where('nodeId', '==', s.id), where('hidden', '==', false)), snap => {
+    const box = document.getElementById('talk-list'); if (!box) return un();
+    const list = snap.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
+    box.innerHTML = list.length ? list.map(t => talkItem({ ...t, ownerName: s.ownerName }, false)).join('') : `<p class="ww-empty">עוד אין שאלות. אפשר להיות הראשון.</p>`;
+  }, e => { console.warn(e); const box = document.getElementById('talk-list'); if (box) box.innerHTML = ''; });
+  el.querySelector('#tk-send').onclick = async () => {
+    const name = el.querySelector('#tk-name').value.trim(), text = el.querySelector('#tk-text').value.trim();
+    if (!name) { el.querySelector('#tk-name').focus(); return toast('נא לכתוב שם'); }
+    if (!text) { el.querySelector('#tk-text').focus(); return toast('נא לכתוב משהו'); }
+    const btn = el.querySelector('#tk-send'); btn.disabled = true;
+    try {
+      await addDoc(collection(db, 'talk'), { nodeId: s.id, nodeTitle: String(s.title || '').slice(0, 200), ownerId: s.ownerId, ownerName: s.ownerName || '', kind, name: name.slice(0, 60), text: text.slice(0, 1500),
+        askerId: S.user ? S.user.uid : null, reply: '', hidden: false, seen: false, createdAt: serverTimestamp() });
+      el.querySelector('#tk-text').value = ''; toast(kind === 'q' ? 'השאלה נשלחה' : 'התגובה נשלחה');
+    } catch (e) { console.warn(e); toast('השליחה נכשלה. נסה שוב'); }
+    btn.disabled = false;
+  };
+}
+
 /* — Station page — */
 function shareText(s, url) {
   const ex = (s.myStory || '').trim(); const short = ex.length > 320 ? ex.slice(0, 320).replace(/\s+\S*$/, '') + '…' : ex;
@@ -949,9 +1016,11 @@ function renderStation(root, id) {
         ${k !== 'knot' ? `<a class="btn btn-soft btn-sm" href="#/studio/edit-station/${esc(s.id)}">עריכה</a>` : ''}
         ${k === 'gem' ? `<a class="btn btn-soft btn-sm" href="#/studio/polish/${esc(s.id)}">ליטוש התובנה</a>` : ''}
         <button class="btn btn-danger btn-sm" id="del">מחיקה</button></div>
+      ${(() => { const tl = S.talk.filter(t => t.nodeId === s.id); return tl.length ? `<div class="talk own"><h3>שאלות ותגובות מקוראים</h3>${tl.map(t => talkItem(t, true)).join('')}</div>` : ''; })()}
       <details class="world" ${s.year ? '' : ''}><summary>${ic('i-horizon')}חלון לעולם: מה קרה ${s.year ? 'ב-' + esc(s.year) : 'אז'}?</summary><div id="ww"></div></details>
       <nav class="stnav">${prev ? `<a href="#/studio/station/${esc(prev.id)}">${ic('i-back')}${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a href="#/studio/station/${esc(next.id)}" class="nx">${esc(next.title)}${ic('i-back')}</a>` : ''}</nav>
     </article>`;
+  bindOwnerTalk(root); { const tl = S.talk.filter(t => t.nodeId === s.id && !t.seen); if (tl.length) setTimeout(() => markSeen(tl), 1500); }
   const det = root.querySelector('details.world'); let loaded = false;
   det.addEventListener('toggle', () => { if (det.open && !loaded) { loaded = true; worldWindow($('#ww'), s, true); } });
   root.querySelectorAll('[data-qp]').forEach(b => b.onclick = async () => {
@@ -1095,6 +1164,7 @@ async function renderPublicStation(id) {
       <h1>${esc(s.title)}</h1><div class="meta">${metaLine(s)}${sourceLink(s)}</div><div class="story">${esc(s.myStory || '')}</div>
       ${(s.insight || '').trim() ? `<div class="insight"><svg viewBox="-9 -11 18 23" aria-hidden="true"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="currentColor"/></svg><div><div class="story-lbl">התובנה</div>${esc(s.insight)}</div></div>` : ''}
       ${worldAttached(s)}
+      <div class="talk" id="talk-pub"></div>
       <div class="invite">
         <h3>ומה התחנות שלך בציר "${esc(s.axisTitle || 'הזה')}"?</h3>
         <p>${esc(s.ownerName || 'המשתתף')} כתב/ה כאן תחנה אחת מתוך חוט של סיפורים. ב-WUMY · מפת הצמתים כל אחד פורש את החיים שלו כחוטים של נושאים: המוזיקה שלך, האוכל, האהבות, החלומות, הבתים שגרת בהם. על כל חוט נקשרות תחנות לפי השנים. סיפור שנכתב הוא חרוז, וסיפור שהוביל לתובנה מתלטש ליהלום.</p>
@@ -1111,6 +1181,7 @@ async function renderPublicStation(id) {
         <div class="inv-more"><a class="btn btn-soft btn-sm" href="#/u/${esc(s.ownerId)}">עוד חוטים של ${esc(s.ownerName || 'המשתתף')}</a>
           <button class="btn btn-soft btn-sm" id="sh2">${ic('i-share')}להעביר הלאה</button></div></div>
     </article>`;
+  publicTalk($('#talk-pub'), s);
   $('#iv-go').onclick = async () => {
     const nm = $('#iv-name') ? $('#iv-name').value.trim() : myName(); if (!nm) { $('#iv-name').focus(); return toast('איך לקרוא לך?'); }
     const st = $('#iv-st').value.trim(); if (!st) { $('#iv-st').focus(); return toast('כתוב את התחנה הראשונה שלך, אפילו במילים ספורות'); }
