@@ -901,7 +901,18 @@ function worldAttached(s) {
 }
 function renderStation(root, id) {
   const s = Stations.byId(id);
-  if (!s) { root.innerHTML = `<button class="back" onclick="history.back()">${ic('i-back')}חזרה</button><div class="empty"><p>${S.user && !S.cloudReady ? 'טוען…' : 'התחנה לא נמצאה. אולי היא שמורה בחשבון ואינך מחובר.'}</p></div>`; return; }
+  if (!s) {
+    root.innerHTML = `<button class="back" onclick="history.back()">${ic('i-back')}חזרה</button><div class="empty"><p>טוען…</p></div>`;
+    if (S.fbOk && /^c_/.test(id)) getDoc(doc(db, 'nodes', id)).then(snap => {
+      if (parse().rest[1] !== id) return;
+      if (!snap.exists()) { root.querySelector('.empty p').textContent = 'התחנה לא נמצאה. אולי היא נמחקה.'; return; }
+      const d = snap.data();
+      if (S.user && d.ownerId === S.user.uid) { S.cloud = [...S.cloud.filter(x => x.id !== id), { ...d, id, src: 'cloud' }]; rerender(); }
+      else go('#/s/' + id);                                     // someone else's story: show the reader view
+    }).catch(() => { root.querySelector('.empty p').textContent = S.user ? 'אין גישה לתחנה הזו.' : 'התחנה שמורה בחשבון. התחבר עם גוגל כדי לפתוח אותה.'; });
+    else setTimeout(() => { if (!Stations.byId(id) && parse().rest[1] === id) root.querySelector('.empty p').textContent = 'התחנה לא נמצאה במכשיר הזה. תחנות "אישיות" נשמרות רק במכשיר שבו נכתבו.'; }, 2500);
+    return;
+  }
   const a = Axes.byId(s.axisId), p = priv(s.privacy), k = stage(s);
   const st = Stations.byAxis(s.axisId), i = st.findIndex(x => x.id === s.id), prev = st[i - 1], next = st[i + 1];
   root.innerHTML = `<button class="back" onclick="location.hash='#/studio/axis/${s.axisId}'">${ic('i-back')}לציר ${esc(a?.title || s.axisTitle)}</button>
@@ -911,6 +922,8 @@ function renderStation(root, id) {
       ${k !== 'knot' ? `<div class="story">${esc(s.myStory)}</div>` : `<div class="empty" style="padding:20px 0"><p>הסיפור עוד לא נכתב. מה קרה שם? מה זה עשה בך? איך זה הוביל לתחנה הבאה?</p><a class="btn btn-main" href="#/studio/edit-station/${esc(s.id)}">לכתוב את הסיפור</a></div>`}
       ${k === 'gem' ? `<div class="insight"><svg viewBox="-9 -11 18 23" aria-hidden="true"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="currentColor"/></svg><div><div class="story-lbl">התובנה</div>${esc(s.insight)}</div></div>` : ''}
       ${worldAttached(s)}
+      <div class="quickpriv"><span>מי רואה את הסיפור?</span>${PRIVACY.map(pp => `<button class="chip ${s.privacy === pp.id ? 'on' : ''}" data-qp="${pp.id}" style="--cd:${pp.color}">${ic(pp.icon)}${pp.name}</button>`).join('')}
+        ${s.privacy === 'public' ? `<a class="lnk" href="#/s/${esc(s.id)}">${ic('i-open')}לראות כמו הקוראים</a><button class="lnk" id="cplink">${ic('i-share')}העתקת הקישור לחברים</button>` : ''}</div>
       <div class="acts">
         ${k === 'bead' ? `<a class="btn btn-gem btn-sm" href="#/studio/polish/${esc(s.id)}">${ic('i-gem')}לטש ליהלום</a>` : ''}
         ${k !== 'knot' ? `<button class="btn btn-main btn-sm" id="share">${ic('i-share')}יצא לפוסט</button>` : ''}
@@ -922,6 +935,14 @@ function renderStation(root, id) {
     </article>`;
   const det = root.querySelector('details.world'); let loaded = false;
   det.addEventListener('toggle', () => { if (det.open && !loaded) { loaded = true; worldWindow($('#ww'), s, true); } });
+  root.querySelectorAll('[data-qp]').forEach(b => b.onclick = async () => {
+    const pv = b.dataset.qp; if (pv === s.privacy) return;
+    if (pv !== 'private' && !S.user) { toast('כדי לפתוח את הסיפור לאחרים צריך להתחבר עם גוגל'); return signIn(); }
+    if (pv === 'public' && !await confirmDlg('לפתוח את הסיפור לעולם?', 'הסיפור יהיה גלוי לכל מי שמקבל את הקישור, ויופיע בקיר "פתיחה לעולם" ובתיק העבודות שלך, עם השם שלך.', 'לפתוח לעולם')) return;
+    try { const nid = await Stations.save({ ...s, privacy: pv }, s); toast(pv === 'public' ? 'הסיפור פתוח לעולם' : 'עודכן'); go('#/studio/station/' + nid); if (nid === s.id) rerender(); }
+    catch (e) { console.warn(e); toast('השמירה נכשלה. נסה שוב'); }
+  });
+  const cl = $('#cplink'); if (cl) cl.onclick = async () => { try { await navigator.clipboard.writeText(`${SITE}#/s/${s.id}`); toast('הקישור הועתק. אפשר לשלוח לחברים'); } catch { prompt('הקישור:', `${SITE}#/s/${s.id}`); } };
   $('#del').onclick = async () => {
     if (!await confirmDlg('למחוק את התחנה?', `"${s.title}" תימחק לצמיתות, כולל הסיפור והתובנה. אי אפשר לבטל את הפעולה.`, 'מחיקה')) return;
     try { await Stations.remove(s); toast('התחנה נמחקה'); go('#/studio/axis/' + s.axisId); } catch { toast('המחיקה נכשלה. נסה שוב'); }
@@ -1055,12 +1076,32 @@ async function renderPublicStation(id) {
       <h1>${esc(s.title)}</h1><div class="meta">${metaLine(s)}${sourceLink(s)}</div><div class="story">${esc(s.myStory || '')}</div>
       ${(s.insight || '').trim() ? `<div class="insight"><svg viewBox="-9 -11 18 23" aria-hidden="true"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="currentColor"/></svg><div><div class="story-lbl">התובנה</div>${esc(s.insight)}</div></div>` : ''}
       ${worldAttached(s)}
-      <div class="invite"><h3>ומה התחנות שלך בציר "${esc(s.axisTitle || 'הזה')}"?</h3>
-        <p>כל אחד עבר בדרך משלו. ב-WUMY כותבים את החיים כצירים של נושאים, ועל כל ציר תחנות. הפרק של ${esc(s.ownerName || 'המשתתף')} הוא הזמנה לכתוב את שלך.</p>
-        <a class="btn btn-main" href="#/studio/new-axis/${encodeURIComponent(s.axisTitle || '')}">לפתוח ציר "${esc(s.axisTitle || '')}" משלי</a>
-        <a class="btn btn-soft" href="#/u/${esc(s.ownerId)}">עוד צירים של ${esc(s.ownerName || 'המשתתף')}</a>
-        <button class="btn btn-soft" id="sh2">${ic('i-share')}להעביר הלאה</button></div>
+      <div class="invite">
+        <h3>ומה התחנות שלך בציר "${esc(s.axisTitle || 'הזה')}"?</h3>
+        <p>${esc(s.ownerName || 'המשתתף')} כתב/ה כאן תחנה אחת מתוך חוט של סיפורים. ב-WUMY · מפת הצמתים כל אחד פורש את החיים שלו כחוטים של נושאים: המוזיקה שלך, האוכל, האהבות, החלומות, הבתים שגרת בהם. על כל חוט נקשרות תחנות לפי השנים. סיפור שנכתב הוא חרוז, וסיפור שהוביל לתובנה מתלטש ליהלום.</p>
+        <ul class="inv-why">
+          <li><b>החוטים נפגשים.</b> כשכמה אנשים כותבים באותו נושא, באותו מקום או באותן שנים, נוצרים חיווטים בין הסיפורים, ומסיפור אחד אפשר לנדוד לאחר.</li>
+          <li><b>הקצב והפרטיות שלך.</b> אפשר להתחיל בלי הרשמה. מה שמסומן "אישי" נשאר רק אצלך, ומה ש"פתוח" אפשר לשתף.</li>
+          <li><b>לא צריך לדעת לכתוב.</b> מספיקה כותרת ושנה. את הסיפור אפשר לספר בקול, או להיעזר בגימיני שמראיין ושוזר.</li>
+        </ul>
+        <div class="inv-form"><b>לפתוח את החוט שלך עכשיו, בנושא "${esc(s.axisTitle || '')}"</b>
+          ${myName() ? '' : `<input class="in" id="iv-name" maxlength="40" placeholder="איך לקרוא לך?">`}
+          <div class="quick-row"><input class="in" id="iv-st" maxlength="160" placeholder="התחנה הראשונה שלך, במילים ספורות"><input class="in yr" id="iv-yr" type="number" inputmode="numeric" placeholder="שנה"></div>
+          <button class="btn btn-main btn-full" id="iv-go">למתוח את החוט שלי</button>
+          <a class="ft-more" href="#/studio/new-axis">או לפתוח חוט בנושא אחר לגמרי</a></div>
+        <div class="inv-more"><a class="btn btn-soft btn-sm" href="#/u/${esc(s.ownerId)}">עוד חוטים של ${esc(s.ownerName || 'המשתתף')}</a>
+          <button class="btn btn-soft btn-sm" id="sh2">${ic('i-share')}להעביר הלאה</button></div></div>
     </article>`;
+  $('#iv-go').onclick = async () => {
+    const nm = $('#iv-name') ? $('#iv-name').value.trim() : myName(); if (!nm) { $('#iv-name').focus(); return toast('איך לקרוא לך?'); }
+    const st = $('#iv-st').value.trim(); if (!st) { $('#iv-st').focus(); return toast('כתוב את התחנה הראשונה שלך, אפילו במילים ספורות'); }
+    if (!myName()) setProfile({ name: nm, createdAt: Date.now() });
+    const used = Axes.all().map(a => a.color);
+    let ax = Axes.all().find(a => a.title === (s.axisTitle || ''));
+    const aid = ax ? ax.id : await Axes.save({ title: s.axisTitle || 'החוט הראשון שלי', color: THREAD_COLORS.find(c => !used.includes(c)) || THREAD_COLORS[0], domainId: s.domainId || '' });
+    await Stations.save({ axisId: aid, title: st, year: parseInt($('#iv-yr').value) || null, myStory: '', privacy: 'private' }, null);
+    toast('החוט שלך נמתח. ברוך הבא'); go('#/studio');
+  };
   $('#sh2').onclick = () => doShare(s);
 }
 async function renderPortfolio(uid) {
