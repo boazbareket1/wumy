@@ -122,6 +122,8 @@ const Axes = {
   all() {
     const map = new Map(ls.get(AK, []).map(a => [a.id, { ...a, src: 'local' }]));
     S.cloudAxes.forEach(a => map.set(a.id, a));
+    // stations whose axis was never synced (e.g. written on another device): rebuild the axis from the station itself
+    S.cloud.forEach(n => { if (n.axisId && !map.has(n.axisId)) map.set(n.axisId, { id: n.axisId, title: n.axisTitle || 'ציר', color: n.axisColor || THREAD_COLORS[0], domainId: n.domainId || '', createdAt: ts(n), src: 'cloud' }); });
     return [...map.values()].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   },
   byId(id) { return this.all().find(a => a.id === id); },
