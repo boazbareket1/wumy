@@ -863,10 +863,35 @@ function shareText(s, url) {
   return `תחנה במסע שלי, בציר "${s.axisTitle}"${s.year ? ` · ${s.year}` : ''}\n\n✦ ${s.title}\n\n${short}${(s.insight || '').trim() ? `\n\n💎 מה הבנתי: ${s.insight.trim()}` : ''}\n\n———\nאת הסיפורים שלי אני כותב ב-WUMY · מפת הצמתים: כלי שבו כל אחד פורש את החיים שלו כצירים של נושאים (אודיו, אוכל, אהבה, חלומות…), ועל כל ציר תחנות. כל פרק הוא הזמנה.\nומה התחנות שלך בציר "${s.axisTitle}"? לקריאת הפרק המלא ולפתיחת ציר משלך:\n${url}`;
 }
 
+const isMobile = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 async function doShare(s) {
-  const url = `${SITE}#/s/${s.id}`, text = shareText(s, url);
-  if (navigator.share) { try { await navigator.share({ title: s.title, text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(text); toast('הפוסט הועתק. אפשר להדביק בפייסבוק, בוואטסאפ או באינסטגרם'); } catch { prompt('העתק את הפוסט:', text); }
+  const url = `${SITE}#/s/${s.id}`, text = shareText(s, url), enc = encodeURIComponent(text);
+  const copy = async (msg) => { try { await navigator.clipboard.writeText(text); toast(msg || 'הפוסט הועתק'); return true; } catch { prompt('העתק את הפוסט:', text); return false; } };
+  const opts = [
+    ['wa', 'וואטסאפ', isMobile() ? `https://wa.me/?text=${enc}` : `https://web.whatsapp.com/send?text=${enc}`],
+    ['fb', 'פייסבוק', `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`],
+    ['tg', 'טלגרם', `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text.replace(url, '').trim())}`],
+    ['mail', 'מייל', `mailto:?subject=${encodeURIComponent(s.title)}&body=${enc}`]
+  ];
+  let d = document.getElementById('share-dlg');
+  if (!d) { d = document.createElement('dialog'); d.id = 'share-dlg'; document.body.appendChild(d); }
+  d.innerHTML = `<h3>יצא לפוסט</h3><p>לאן לשלוח את "${esc(s.title)}"?</p>
+    <div class="share-grid">${opts.map(([k, n]) => `<button class="btn btn-soft" data-k="${k}">${n}</button>`).join('')}
+      <button class="btn btn-soft" data-k="copy">העתקת הטקסט</button>${isMobile() && navigator.share ? '<button class="btn btn-soft" data-k="sys">עוד אפשרויות…</button>' : ''}</div>
+    <p class="share-note">בפייסבוק נפתח רק הקישור, לכן הטקסט מועתק אוטומטית: הדבק אותו בתיבת הפוסט.</p>
+    <div class="acts"><button class="btn btn-soft btn-sm" data-k="close">סגירה</button></div>`;
+  d.onclick = async e => {
+    if (e.target === d) return d.close();
+    const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return;
+    if (k === 'close') return d.close();
+    if (k === 'copy') { await copy('הפוסט הועתק. אפשר להדביק בכל מקום'); return d.close(); }
+    if (k === 'sys') { try { await navigator.share({ title: s.title, text }); } catch {} return d.close(); }
+    const o = opts.find(x => x[0] === k);
+    if (k === 'fb') await copy('הטקסט הועתק. הדבק אותו בפוסט שנפתח בפייסבוק');
+    if (k === 'mail') location.href = o[2]; else window.open(o[2], '_blank', 'noopener');
+    d.close();
+  };
+  d.showModal();
 }
 function metaLine(s) {
   return `${s.place ? `<span class="plc">${esc(s.place)}</span>` : ''}${(s.tags || []).map(t => `<span class="tg">#${esc(t)}</span>`).join('')}`;
