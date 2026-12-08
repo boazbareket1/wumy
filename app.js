@@ -439,6 +439,7 @@ function renderThreads(root) {
     </div>
     <div class="axis-list">${axes.map(a => { const st = Stations.byAxis(a.id); const w = st.filter(s => stage(s) !== 'knot').length, g = st.filter(s => stage(s) === 'gem').length;
       return `<a class="axis-row" href="#/studio/axis/${a.id}" style="--ac:${a.color}"><span class="sw"></span><span class="nm">${esc(a.title)}</span><span class="ct">${plural(st.length, 'תחנה', 'תחנות')}${w ? ` · ${plural(w, 'חרוז', 'חרוזים')}` : ''}${g ? ` · ${plural(g, 'יהלום', 'יהלומים')}` : ''}</span>${ic('i-back')}</a>`; }).join('')}</div>
+    ${Stations.all().some(x => x.privacy !== 'public') ? `<p class="birth-q"><button class="btn btn-gem btn-sm" id="open-pub">${ic('i-open')}לפתוח את כל התחנות לעולם</button></p>` : ''}
     <p class="birth-q">${profile.birthYear ? `החוטים מתחילים בשנת ${profile.birthYear}. ` : ''}<a href="#" id="by">${profile.birthYear ? 'לשנות' : 'מה שנת הלידה שלך? (כדי למקם תחנות על החוט)'}</a></p>`
     : `<div class="first-thread">
       <svg class="ft-art" viewBox="0 0 420 460" aria-hidden="true"><defs><filter id="ft-glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="6"/></filter></defs>
@@ -471,6 +472,7 @@ function renderThreads(root) {
   }
 
   root.querySelectorAll('[data-fig]').forEach(b => b.onclick = () => { setProfile({ figure: b.dataset.fig }); rerender(); });
+  const op = $('#open-pub'); if (op) op.onclick = () => openAllPublic(op);
   $('#by').onclick = e => { e.preventDefault(); const v = parseInt(prompt('שנת לידה (למשל 1968)', profile.birthYear || '')); if (v > 1900 && v <= THIS_YEAR) { setProfile({ birthYear: v }); rerender(); } };
   const svg = $('#threads');
   const n = axes.length;
@@ -533,7 +535,8 @@ function renderAllStations(root) {
   const mk = k => k === 'gem' ? '<svg viewBox="-9 -11 18 23"><polygon points="0,-10 8,-2 0,11 -8,-2" fill="currentColor"/></svg>' : k === 'bead' ? '<span class="bd"></span>' : '';
   root.innerHTML = studioHead('all') + (all.length ? `
     <div class="all-bar"><div class="chips" id="af">${filters.map(([k, n, c]) => `<button class="chip ${F === k ? 'on' : ''}" data-f="${k}">${n} · ${c}</button>`).join('')}</div>
-      <a class="btn btn-main btn-sm" href="#/studio/export">${ic('i-open')}שינוי פרטיות וייצוא</a>
+      ${all.some(x => x.privacy !== 'public') ? `<button class="btn btn-gem btn-sm" id="open-pub">${ic('i-open')}לפתוח הכל לעולם</button>` : ''}
+      <a class="btn btn-soft btn-sm" href="#/studio/export">שינוי פרטיות וייצוא</a>
       ${cnt('bead') + cnt('gem') ? `<button class="btn btn-soft btn-sm" id="open-all">${ic('i-studio')}${S.openAll ? 'לסגור את החרוזים' : 'לפתוח את כל החרוזים'}</button>` : ''}</div>
     ${axes.map(a => { const st = Stations.byAxis(a.id), shown = st.filter(pass); if (!shown.length) return '';
       const w = st.filter(x => stage(x) !== 'knot').length;
@@ -546,9 +549,23 @@ function renderAllStations(root) {
             ${k === 'knot' ? `<a class="write" href="#/studio/edit-station/${esc(s.id)}">לכתוב את הסיפור</a>` : ''}</li>`; }).join('')}</ol></section>`; }).join('') || `<div class="empty"><p>אין תחנות שמתאימות לסינון הזה.</p></div>`}`
     : `<div class="empty">${emptyArt()}<p>עוד אין תחנות. פתח ציר ראשון בלשונית "החוטים שלי".</p></div>`);
   root.querySelectorAll('#af [data-f]').forEach(b => b.onclick = () => { S.allFilter = b.dataset.f; rerender(); });
+  const op = $('#open-pub'); if (op) op.onclick = () => openAllPublic(op);
   const oa = $('#open-all'); if (oa) oa.onclick = () => { S.openAll = !S.openAll; rerender(); };
 }
 
+
+
+/* — One tap: open every station to the world — */
+async function openAllPublic(btn) {
+  if (!S.user) { toast('כדי לפתוח סיפורים לעולם צריך להתחבר עם גוגל'); return signIn(); }
+  const list = Stations.all().filter(x => x.privacy !== 'public');
+  if (!list.length) return toast('כל התחנות כבר פתוחות לעולם');
+  if (!await confirmDlg('לפתוח הכל לעולם?', `${plural(list.length, 'תחנה תהיה גלויה', 'תחנות יהיו גלויות')} לכל מי שמקבל קישור, ויופיעו בקיר "פתיחה לעולם" ובתיק העבודות שלך, עם השם שלך. אפשר להחזיר כל תחנה ל"אישי" בכל רגע.`, 'לפתוח הכל')) return;
+  if (btn) btn.disabled = true;
+  let ok = 0, fail = 0;
+  for (const x of list) { try { await Stations.save({ ...x, privacy: 'public' }, x); ok++; if (btn) btn.textContent = `פותח… ${ok}/${list.length}`; } catch (e) { console.warn(e); fail++; } }
+  toast(fail ? `נפתחו ${ok}, נכשלו ${fail}. נסה שוב` : `${plural(ok, 'תחנה נפתחה', 'תחנות נפתחו')} לעולם`); rerender();
+}
 
 /* — Export: choose stories and download them — */
 function renderExport(root) {
